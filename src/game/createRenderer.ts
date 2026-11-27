@@ -95,6 +95,12 @@ import {
   saveSettings,
 } from './persistence/records'
 import {
+  applyAdaptiveQuality,
+  createAdaptiveQualityState,
+  stepAdaptiveQuality,
+  type AdaptiveQualityStep,
+} from './quality/adaptiveQuality'
+import {
   resolveRenderQuality,
   type RenderQualityBudget,
 } from './quality/qualityPolicy'
@@ -293,6 +299,7 @@ export interface FlightDebugSnapshot {
     readonly textures: number
     readonly qualityPreference: RaceState['persistent']['quality']
     readonly qualityTier: RenderQualityBudget['tier']
+    readonly adaptiveQualityStep: AdaptiveQualityStep
     readonly pixelRatio: number
     readonly shadows: boolean
     readonly shadowMapSize: number
@@ -728,7 +735,7 @@ export function createRenderer(
     const navigatorCapabilities = window.navigator as Navigator & {
       readonly deviceMemory?: number
     }
-    let renderQuality = resolveRenderQuality({
+    let baseRenderQuality = resolveRenderQuality({
       preference: storedSettings.quality,
       coarsePointer: coarsePointerQuery.matches,
       viewportWidth: host.clientWidth || window.innerWidth,
@@ -736,6 +743,8 @@ export function createRenderer(
       deviceMemoryGb: navigatorCapabilities.deviceMemory,
       hardwareConcurrency: window.navigator.hardwareConcurrency,
     })
+    let adaptiveQuality = createAdaptiveQualityState()
+    let renderQuality = baseRenderQuality
     renderer.shadowMap.enabled = renderQuality.shadows
     const postProcessing = createPostProcessing(
       renderer,
@@ -1850,6 +1859,7 @@ export function createRenderer(
           type: 'SET_QUALITY',
           quality,
         })
+        adaptiveQuality = createAdaptiveQualityState()
         resize()
         savePersistentSettings()
       },
@@ -2088,7 +2098,7 @@ export function createRenderer(
       const width = Math.max(1, host.clientWidth)
       const height = Math.max(1, host.clientHeight)
 
-      renderQuality = resolveRenderQuality({
+      baseRenderQuality = resolveRenderQuality({
         preference: raceState.persistent.quality,
         coarsePointer: coarsePointerQuery.matches,
         viewportWidth: width,
@@ -2096,6 +2106,10 @@ export function createRenderer(
         deviceMemoryGb: navigatorCapabilities.deviceMemory,
         hardwareConcurrency: window.navigator.hardwareConcurrency,
       })
+      renderQuality = applyAdaptiveQuality(
+        baseRenderQuality,
+        raceState.persistent.quality === 'auto' ? adaptiveQuality.step : 0,
+      )
       sandbox.setQuality(renderQuality)
       openWorld.setQuality(renderQuality.tier)
       openWorldActivities.setQuality(renderQuality.tier)
@@ -2230,6 +2244,21 @@ export function createRenderer(
 
       const explorationSimulationActive =
         gameMode === 'explore' && !explorationPaused && !mapOpen && !adventureIntro && !adventureDeviceOpen
+      const adaptiveActive =
+        !document.hidden &&
+        (gameMode === 'race'
+          ? raceState.phase === 'racing'
+          : explorationSimulationActive)
+      const adaptiveStepResult = stepAdaptiveQuality(adaptiveQuality, {
+        frameDeltaSeconds: rawFrameDelta,
+        preference: raceState.persistent.quality,
+        baseTier: baseRenderQuality.tier,
+        active: adaptiveActive,
+      })
+      adaptiveQuality = adaptiveStepResult.state
+      if (adaptiveStepResult.changed) {
+        resize()
+      }
 
       for (let offset = 0; offset < consumed.steps; offset += 1) {
         const phaseAtStepStart = raceState.phase
@@ -3088,6 +3117,7 @@ export function createRenderer(
                 textures: renderer.info.memory.textures,
                 qualityPreference: raceState.persistent.quality,
                 qualityTier: renderQuality.tier,
+                adaptiveQualityStep: adaptiveQuality.step,
                 pixelRatio: renderer.getPixelRatio(),
                 shadows: renderer.shadowMap.enabled,
                 shadowMapSize: renderQuality.shadowMapSize,

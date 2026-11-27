@@ -8,6 +8,7 @@ import type { RenderQualityTier } from '../quality/qualityPolicy'
 
 export interface PostProcessingPipeline {
   readonly composer: EffectComposer
+  isComposerInitialized(): boolean
   render(): void
   setSize(width: number, height: number, pixelRatio?: number): void
   setQuality(tier: RenderQualityTier): void
@@ -92,66 +93,120 @@ export function createPostProcessing(
   initialHeight: number,
   initialTier: RenderQualityTier = 'high',
 ): PostProcessingPipeline {
-  const composer = new EffectComposer(renderer)
-  composer.setSize(initialWidth, initialHeight)
-
-  // 1. Scene Pass
-  const renderPass = new RenderPass(scene, camera)
-  composer.addPass(renderPass)
-
-  // 2. Bloom Pass (Bruno Simon atmospheric glow)
-  const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(initialWidth, initialHeight),
-    0.28, // subtle strength so it adds air/glow without blinding
-    0.45, // radius
-    0.82, // threshold: only hot highlights (sun, golden gates, fire embers) glow
-  )
-  composer.addPass(bloomPass)
-
-  // 3. Bruno Simon CheapDOF Pass (Tilt-shift Depth of Field)
-  const dofPass = new ShaderPass(BrunoTiltShiftDOFShader)
-  dofPass.uniforms.uResolution.value.set(initialWidth, initialHeight)
-  composer.addPass(dofPass)
-
   let currentTier = initialTier
-  const applyTierSettings = (tier: RenderQualityTier): void => {
-    currentTier = tier
-    if (tier === 'low') {
-      bloomPass.enabled = false
-      dofPass.enabled = false
-    } else {
-      bloomPass.enabled = true
-      dofPass.enabled = true
+  let cachedWidth = initialWidth
+  let cachedHeight = initialHeight
+  let cachedPixelRatio = renderer.getPixelRatio() || 1
+  let cachedFocusY = BrunoTiltShiftDOFShader.uniforms.uFocusY.value
+
+  let composer: EffectComposer | null = null
+  let bloomPass: UnrealBloomPass | null = null
+  let dofPass: ShaderPass | null = null
+
+  const applyTierToPasses = (tier: RenderQualityTier): void => {
+    if (bloomPass === null || dofPass === null) {
+      return
     }
+    const enabled = tier !== 'low'
+    bloomPass.enabled = enabled
+    dofPass.enabled = enabled
   }
-  applyTierSettings(initialTier)
+
+  const ensureComposer = (): EffectComposer => {
+    if (composer !== null) {
+      return composer
+    }
+
+    const nextComposer = new EffectComposer(renderer)
+    nextComposer.setPixelRatio(cachedPixelRatio)
+    nextComposer.setSize(cachedWidth, cachedHeight)
+
+    // 1. Scene Pass
+    const renderPass = new RenderPass(scene, camera)
+    nextComposer.addPass(renderPass)
+
+    // 2. Bloom Pass (Bruno Simon atmospheric glow)
+    const nextBloomPass = new UnrealBloomPass(
+      new THREE.Vector2(cachedWidth, cachedHeight),
+      0.28, // subtle strength so it adds air/glow without blinding
+      0.45, // radius
+      0.82, // threshold: only hot highlights (sun, golden gates, fire embers) glow
+    )
+    nextComposer.addPass(nextBloomPass)
+
+    // 3. Bruno Simon CheapDOF Pass (Tilt-shift Depth of Field)
+    const nextDofPass = new ShaderPass(BrunoTiltShiftDOFShader)
+    nextDofPass.uniforms.uResolution.value.set(
+      cachedWidth * cachedPixelRatio,
+      cachedHeight * cachedPixelRatio,
+    )
+    nextDofPass.uniforms.uFocusY.value = cachedFocusY
+    nextComposer.addPass(nextDofPass)
+
+    composer = nextComposer
+    bloomPass = nextBloomPass
+    dofPass = nextDofPass
+    applyTierToPasses(currentTier)
+    return nextComposer
+  }
+
+  if (initialTier === 'high') {
+    ensureComposer()
+  }
 
   return {
-    composer,
+    get composer(): EffectComposer {
+      return ensureComposer()
+    },
+    isComposerInitialized(): boolean {
+      return composer !== null
+    },
     render(): void {
       if (currentTier === 'low') {
         renderer.render(scene, camera)
       } else {
-        composer.render()
+        ensureComposer().render()
       }
     },
     setSize(width: number, height: number, pixelRatio = 1): void {
+      cachedWidth = width
+      cachedHeight = height
+      cachedPixelRatio = pixelRatio
+      if (composer === null || bloomPass === null || dofPass === null) {
+        return
+      }
       composer.setPixelRatio(pixelRatio)
       composer.setSize(width, height)
       bloomPass.resolution.set(width, height)
-      dofPass.uniforms.uResolution.value.set(width * pixelRatio, height * pixelRatio)
+      dofPass.uniforms.uResolution.value.set(
+        width * pixelRatio,
+        height * pixelRatio,
+      )
     },
     setQuality(tier: RenderQualityTier): void {
-      applyTierSettings(tier)
+      currentTier = tier
+      if (tier === 'high') {
+        ensureComposer()
+      }
+      applyTierToPasses(tier)
     },
     setFocusY(y: number): void {
-      dofPass.uniforms.uFocusY.value = THREE.MathUtils.clamp(y, 0.2, 0.8)
+      cachedFocusY = THREE.MathUtils.clamp(y, 0.2, 0.8)
+      if (dofPass !== null) {
+        dofPass.uniforms.uFocusY.value = cachedFocusY
+      }
     },
     dispose(): void {
-      bloomPass.dispose()
-      dofPass.dispose()
+      if (composer === null) {
+        return
+      }
+      bloomPass?.dispose()
+      dofPass?.dispose()
       composer.renderTarget1.dispose()
       composer.renderTarget2.dispose()
+      composer = null
+      bloomPass = null
+      dofPass = null
     },
   }
 }

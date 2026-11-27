@@ -6,7 +6,7 @@ import {
   type RendererRecoveryState,
   type RendererSession,
 } from './game/createRenderer'
-import { PhysicsSession } from './game/physics/PhysicsSession'
+import type { PhysicsSession } from './game/physics/PhysicsSession'
 import { QA_MODE } from './qaMode'
 
 const appElement = document.querySelector<HTMLElement>('#app')
@@ -18,6 +18,7 @@ if (appElement === null) {
 const app: HTMLElement = appElement
 let rendererSession: RendererSession | null = null
 let physicsSession: PhysicsSession | null = null
+let physicsLaunchId = 0
 let debugMirrorTimer: number | null = null
 let pendingRecovery: RendererRecoveryState | null = null
 
@@ -155,18 +156,41 @@ function startPhysicsApplication(): void {
   app.appendChild(container)
 
   const speedEl = hud.querySelector<HTMLElement>('#physics-speed')
+  const launchId = ++physicsLaunchId
+  if (speedEl) {
+    speedEl.textContent = '물리 엔진 불러오는 중...'
+  }
 
-  physicsSession = new PhysicsSession(container, {
-    onSpeedChange: (speed) => {
-      if (speedEl) {
-        speedEl.textContent = `속도: ${(Math.abs(speed) * 3.6).toFixed(1)} km/h`
+  void import('./game/physics/PhysicsSession')
+    .then(async ({ PhysicsSession }) => {
+      if (launchId !== physicsLaunchId) {
+        return
       }
-    },
-  })
-
-  physicsSession.init().catch((err) => {
-    console.error('Failed to init physics session', err)
-  })
+      const session = new PhysicsSession(container, {
+        onSpeedChange: (speed) => {
+          if (speedEl) {
+            speedEl.textContent = `속도: ${(Math.abs(speed) * 3.6).toFixed(1)} km/h`
+          }
+        },
+      })
+      physicsSession = session
+      await session.init()
+      if (launchId !== physicsLaunchId) {
+        session.dispose()
+        if (physicsSession === session) {
+          physicsSession = null
+        }
+      }
+    })
+    .catch((err) => {
+      if (launchId !== physicsLaunchId) {
+        return
+      }
+      console.error('Failed to init physics session', err)
+      if (speedEl) {
+        speedEl.textContent = '물리 엔진 로드 실패'
+      }
+    })
 }
 
 function startApplication(recovery?: RendererRecoveryState): void {
@@ -178,6 +202,8 @@ function startApplication(recovery?: RendererRecoveryState): void {
     startPhysicsApplication()
     return
   }
+
+  physicsLaunchId += 1
 
   rendererSession?.dispose()
   rendererSession = null
@@ -244,7 +270,9 @@ startApplication()
 
 if (import.meta.hot !== undefined) {
   import.meta.hot.dispose(() => {
+    physicsLaunchId += 1
     rendererSession?.dispose()
+    physicsSession?.dispose()
     clearTestHook()
   })
 }

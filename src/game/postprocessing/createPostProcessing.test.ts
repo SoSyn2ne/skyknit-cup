@@ -76,4 +76,52 @@ describe('createPostProcessing', () => {
 
     pipeline.dispose()
   })
+
+  it('defers EffectComposer allocation when initialized in low tier until upgraded to high', () => {
+    let directRenderCalls = 0
+    const mockCanvas = {
+      width: 390,
+      height: 844,
+      style: {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+    const renderer = {
+      domElement: mockCanvas,
+      capabilities: { isWebGL2: true },
+      extensions: { get: () => null },
+      getContext: () => ({
+        getExtension: () => null,
+      }),
+      getPixelRatio: () => 1,
+      getSize: (target: THREE.Vector2) => target.set(390, 844),
+      render: () => {
+        directRenderCalls += 1
+      },
+      setSize: () => {},
+      setPixelRatio: () => {},
+      clear: () => {},
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+    } as unknown as THREE.WebGLRenderer
+
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(55, 390 / 844, 0.1, 1000)
+    const pipeline = createPostProcessing(renderer, scene, camera, 390, 844, 'low')
+
+    expect(pipeline.isComposerInitialized()).toBe(false)
+    pipeline.setSize(390, 844, 1)
+    pipeline.setFocusY(0.55)
+    pipeline.render()
+    expect(directRenderCalls).toBe(1)
+    expect(pipeline.isComposerInitialized()).toBe(false)
+
+    // Upgrading to high lazily initializes composer with the cached size/focus.
+    pipeline.setQuality('high')
+    expect(pipeline.isComposerInitialized()).toBe(true)
+    expect(pipeline.composer.passes.length).toBe(3)
+    expect(pipeline.composer.passes[1].enabled).toBe(true)
+
+    pipeline.dispose()
+  })
 })
