@@ -25,7 +25,7 @@ test('M46 device fixture supports rotation, frozen flight, live play time and sa
     if (!localStorage.getItem('skyknit-cup:settings')) localStorage.setItem('skyknit-cup:settings', JSON.stringify(settings))
   }, finalDeviceFixture())
   const state = () => page.evaluate(() => window.__DRAGON_RACE_TEST__?.snapshot())
-  await page.goto('/')
+  await page.goto('/?mode=explore')
   await expect.poll(async () => (await state())?.exploration.adventure.world.assetStatus).toBe('loaded')
   await page.locator('[data-adventure-start]').click()
   await page.locator('[data-adventure-interact]').click()

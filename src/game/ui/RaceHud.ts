@@ -461,7 +461,9 @@ export function createRaceHud(
     settingsToggle.textContent = open ? '설정 닫기' : '설정'
   }
   setSettingsOpen(false)
-  tools.append(characterWorkshop, storyPrologue, settingsToggle)
+  const adventure = document.createElement('a')
+  adventure.textContent = '모험'
+  tools.append(characterWorkshop, adventure, storyPrologue, settingsToggle)
   settings.append(mute, musicVolumeLabel, qualityLabel)
   const actionsRow = document.createElement('div')
   actionsRow.className = 'race-hud__actions'
@@ -873,6 +875,9 @@ export function createRaceHud(
         view.phase !== 'ready' && view.phase !== 'paused'
       regionSelect.hidden = view.phase !== 'ready' || missionDefinition.courseId !== 'skyknot'
       regionSelect.value = view.region ?? 'valley'
+      adventure.hidden = view.phase !== 'ready'
+      const adventureUrl = `?mode=explore&region=${regionSelect.value}`
+      if (adventure.getAttribute('href') !== adventureUrl) adventure.setAttribute('href', adventureUrl)
       missionSelect.value = view.mission.selectedMissionId
       missionLabel.textContent =
         view.phase === 'paused' ? '레이스 변경' : '레이스 선택'

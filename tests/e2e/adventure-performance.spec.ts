@@ -150,7 +150,7 @@ async function prepareScenario(page: Page, scenario: Scenario, quality: 'low' | 
     },
   })
   const entry = new URL(BASE_URL)
-  entry.searchParams.delete('mode')
+  entry.searchParams.set('mode', 'explore')
   await page.goto(entry.href)
   await expect(page.locator('#app')).toHaveAttribute('data-state', 'renderer-ready')
   await expect.poll(async () => (await readSnapshot(page))?.camera.dragon.source, { timeout: 10000 }).toBe('glb')

@@ -26,11 +26,11 @@ async function canvasSample(page: Page) {
   })
 }
 
-test('M46 default entry shows the authored nest and a usable first objective', async ({ page }, info) => {
+test('M46 adventure entry shows the authored nest and a usable first objective', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
-  await page.goto('/')
+  await page.goto('/?mode=explore')
   await expect.poll(async () => (await snapshot(page))?.exploration.adventure.world.assetStatus).toBe('loaded')
   await expect.poll(async () => (await snapshot(page))?.gameMode).toBe('explore')
   const start = page.locator('[data-adventure-start]')
@@ -112,7 +112,7 @@ function makePilot(page: Page, touch: boolean) {
 test('M46 can begin after choosing a race before the first adventure', async ({ page }, info) => {
   test.skip(!['desktop', 'touch-landscape'].includes(info.project.name), 'Mode roundtrip on keyboard and touch')
   const activate = (control: ReturnType<Page['locator']>) => info.project.name.startsWith('touch') ? control.tap() : control.click()
-  await page.goto('/')
+  await page.goto('/?mode=explore')
   await activate(page.locator('[data-adventure-race]'))
   await expect(page.locator('[data-mission-select]')).toBeVisible()
   await activate(page.getByRole('button', { name: '자유 비행' }))
@@ -137,7 +137,7 @@ test('M46 real input completes three quests, equips every reward and restores on
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await mkdir(OUT, { recursive: true })
   try {
-    await page.goto('/')
+    await page.goto('/?mode=explore')
     await expect.poll(async () => (await snapshot(page))?.exploration.adventure.world.assetStatus).toBe('loaded')
     await page.locator('[data-adventure-start]').click()
     await page.locator('canvas').focus()

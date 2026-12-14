@@ -717,7 +717,17 @@ export function createRenderer(
     }
 
     const entry = new URLSearchParams(window.location.search)
-    let region = recovery?.region ?? raceRegion(entry.get('region'))
+    const requestedRaceEntry = entry.get('mode') !== 'explore'
+    const defaultRegion = entry.has('mode') ? 'valley' : 'eldorado'
+    let region = recovery?.region ?? raceRegion(entry.get('region') ?? defaultRegion)
+    function syncRaceEntry(): void {
+      const url = new URL(window.location.href)
+      url.searchParams.set('mode', 'race')
+      url.searchParams.delete('launch')
+      if (region === 'valley') url.searchParams.delete('region')
+      else url.searchParams.set('region', region)
+      window.history.replaceState(window.history.state, '', url)
+    }
     const baseSettings = recordStorage === null
         ? {
             ...DEFAULT_SETTINGS,
@@ -845,7 +855,6 @@ export function createRenderer(
       },
     )
     sandbox.setRegion(region)
-    const requestedRaceEntry = entry.get('mode') === 'race'
     const villageLaunch = entry.get('mode') === 'explore' && entry.get('launch') === 'windmill-village'
     const districtLaunch = entry.get('mode') === 'explore' ? getDistrictForSite(entry.get('launch')) : undefined
     const airwayLaunch = villageLaunch || !!districtLaunch
@@ -1831,10 +1840,7 @@ export function createRenderer(
         sandbox.setRegion(region)
         clearRaceGhostAttempt()
         resetFlight()
-        const url = new URL(window.location.href)
-        if (region === 'valley') url.searchParams.delete('region')
-        else url.searchParams.set('region', region)
-        window.history.replaceState(window.history.state, '', url)
+        syncRaceEntry()
       },
       start: () => {
         gameMode = 'race'
@@ -1969,6 +1975,7 @@ export function createRenderer(
         syncExplorationPersistence()
         resetExplorationEnvironment()
         gameMode = 'race'
+        syncRaceEntry()
         gameAudio.setMusicActive(true)
         resetCoinRunAttempt()
         explorationPaused = false
@@ -2071,6 +2078,7 @@ export function createRenderer(
         if (adventureProgress.started) syncExplorationPersistence()
         adventureIntro = false
         gameMode = 'race'
+        syncRaceEntry()
         explorationPaused = false
         mapOpen = false
         resetCoinRunAttempt()

@@ -62,6 +62,39 @@ async function sampleCanvas(page: Page): Promise<CanvasSample | null> {
   })
 }
 
+test('opens El Dorado and keeps the selected race through adventure and reload', async ({ page }, info) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  const region = page.getByLabel('지역 선택', { exact: true })
+  await page.goto('/')
+  await expect(region).toBeVisible()
+  await expect(region).toHaveValue('eldorado')
+  const first = await sampleCanvas(page)
+  expect(first!.maximumLuma - first!.minimumLuma).toBeGreaterThan(40)
+  await page.waitForTimeout(1050)
+  const second = await sampleCanvas(page)
+  expect(second).not.toBeNull()
+  expect(second?.hash).not.toBe(first?.hash)
+  await page.screenshot({ path: `artifacts/browser-qa/race-entry/${info.project.name}.png` })
+  await region.selectOption('fjord')
+  const adventure = page.getByRole('link', { name: '모험', exact: true })
+  await expect(adventure).toBeInViewport()
+  if (info.project.use.hasTouch) await adventure.tap()
+  else await adventure.press('Enter')
+  await expect(page.getByRole('heading', { name: '멈춘 풍차' })).toBeVisible()
+  await page.getByRole('button', { name: '레이스 선택', exact: true }).click()
+  await expect(region).toHaveValue('fjord')
+  await page.reload()
+  await expect(region).toBeVisible()
+  await expect(region).toHaveValue('fjord')
+  await region.selectOption('valley')
+  await page.reload()
+  await expect(region).toHaveValue('valley')
+  expect(errors).toEqual([])
+})
+
 test('renders nonblank pixels that change over time', async ({
   page,
 }, testInfo) => {

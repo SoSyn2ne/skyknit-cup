@@ -52,7 +52,7 @@ for (const stage of ['restore-nest', 'complete'] as const) {
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
     await page.addInitScript(value => localStorage.setItem('skyknit-cup:settings', JSON.stringify(value)), visualFixture(stage))
-    await page.goto('/')
+    await page.goto('/?mode=explore')
     const world = () => page.evaluate(() => window.__DRAGON_RACE_TEST__?.snapshot()?.exploration.adventure.world)
     await expect.poll(world).toMatchObject({ assetStatus: 'loaded', lanternsVisible: stage === 'complete', pennantsVisible: stage === 'complete', secretPathVisible: stage === 'complete', charmVisible: stage === 'complete' })
     await page.screenshot({ path: `artifacts/browser-qa/m46-adventure/${info.project.name}-visual-fixture-${stage}.png` })
@@ -75,7 +75,7 @@ test('M46 lighting fixture preserves restored rewards through high low high and 
     if (!localStorage.getItem('skyknit-cup:settings')) localStorage.setItem('skyknit-cup:settings', JSON.stringify(settings))
   }, visualFixture('complete'))
   const state = () => page.evaluate(() => window.__DRAGON_RACE_TEST__?.snapshot())
-  await page.goto('/')
+  await page.goto('/?mode=explore')
   await page.locator('[data-adventure-start]').click()
   const visits = (await state())!.exploration.adventure.progress.visitedPointIds
   const memory: number[] = []
@@ -109,7 +109,7 @@ for (const side of ['front', 'back'] as const) {
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
     await page.addInitScript(settings => localStorage.setItem('skyknit-cup:settings', JSON.stringify(settings)), value)
-    await page.goto('/')
+    await page.goto('/?mode=explore')
     await page.locator('[data-adventure-start]').click()
     await page.keyboard.down('KeyC')
     await expect.poll(() => page.evaluate(() => window.__DRAGON_RACE_TEST__?.snapshot()?.exploration.regionAssets.find(asset => asset.id === 'festival-hub')))
@@ -128,7 +128,7 @@ test('M46 preview and reload preserve an unstarted legacy exploration location',
   await page.addInitScript(({ settings, location }) => {
     if (!localStorage.getItem('skyknit-cup:settings')) localStorage.setItem('skyknit-cup:settings', JSON.stringify({ ...settings, version: 11, exploration: location }))
   }, { settings: DEFAULT_SETTINGS, location: exploration })
-  await page.goto('/')
+  await page.goto('/?mode=explore')
   await expect(page.locator('[data-adventure-start]')).toBeVisible()
   await page.waitForTimeout(2300)
   await page.reload()
@@ -145,7 +145,7 @@ for (const stage of ['restore-nest', 'complete'] as const) {
     const settings = visualFixture(stage)
     settings.exploration.position = { ...ADVENTURE_GARDEN_PAD.position, y: ADVENTURE_GARDEN_PAD.position.y + 1.2 }
     await page.addInitScript(value => localStorage.setItem('skyknit-cup:settings', JSON.stringify(value)), settings)
-    await page.goto('/')
+    await page.goto('/?mode=explore')
     const state = () => page.evaluate(() => window.__DRAGON_RACE_TEST__?.snapshot())
     await expect.poll(async () => (await state())?.exploration.adventure.world.assetStatus).toBe('loaded')
     expect((await state())?.exploration.landingPadId).toBe(stage === 'complete' ? ADVENTURE_GARDEN_PAD.id : null)

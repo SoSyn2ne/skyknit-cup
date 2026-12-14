@@ -171,11 +171,11 @@ test('ships a clean production race in every required viewport', async ({
   expect(failedRequests).toEqual([])
 })
 
-test('launches the village airway from the normal home screen in production', async ({ page }, testInfo) => {
+test('launches the village airway from the adventure screen in production', async ({ page }, testInfo) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-  await page.goto('/')
+  await page.goto('/?mode=explore')
   const village = page.getByRole('link', { name: '풍차 마을에서 이륙' })
   await expect(village).toBeInViewport()
   const model = page.waitForResponse(response =>
@@ -201,7 +201,7 @@ test('launches the village airway from the normal home screen in production', as
   expect(errors).toEqual([])
 })
 
-test('ships the default M46 adventure without QA hooks in every required viewport', async ({ page }, testInfo) => {
+test('ships the M46 adventure without QA hooks in every required viewport', async ({ page }, testInfo) => {
   const errors: string[] = []
   const warnings: string[] = []
   const failedRequests: string[] = []
@@ -221,7 +221,7 @@ test('ships the default M46 adventure without QA hooks in every required viewpor
   })
 
   // No seeded progress, QA parameters, state mutation, or debug snapshot reads.
-  await page.goto('/')
+  await page.goto('/?mode=explore')
   await expect(page.locator('#app')).toHaveAttribute('data-state', 'renderer-ready')
   await expect(page.locator('#app')).toHaveAttribute('data-game-mode', 'explore')
   await expect(page.locator('canvas.game-canvas')).toHaveCount(1)

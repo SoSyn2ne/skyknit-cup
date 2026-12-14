@@ -573,7 +573,7 @@ button {
 
 .race-hud__panel :is(select, button):hover { background-color: var(--rock); }
 .race-hud__panel :is(select, button):active { background-color: var(--ink); }
-.race-hud__panel :is(select, button, input):focus-visible {
+.race-hud__panel :is(select, button, input, a):focus-visible {
   outline: 2px solid var(--menu-primary);
   outline-offset: 2px;
 }
@@ -642,14 +642,23 @@ button {
   justify-content: space-between;
   margin: 12px 0;
 }
-.race-hud__tools button {
+.race-hud__tools a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 650;
+}
+.race-hud__tools :is(button, a) {
   background: transparent;
   padding-inline: 6px;
   min-width: 58px;
   border: 0;
   font-size: .92rem;
 }
-.race-hud__tools button:is(:hover, [aria-expanded='true']) {
+.race-hud__tools :is(button, a):is(:hover, [aria-expanded='true']) {
   background: transparent;
   color: var(--menu-primary);
 }
@@ -730,7 +739,7 @@ button {
   .race-hud__panel h1 { font-size: 2.2rem; margin-bottom: 12px; }
   .race-hud__mission-picker button { margin-top: 6px; min-height: 48px; }
   .race-hud__tools { margin-block: 6px; }
-  .race-hud__mission-objective, .race-hud__tools button { font-size: .84rem; }
+  .race-hud__mission-objective, .race-hud__tools :is(button, a) { font-size: .84rem; }
   .race-hud__onboarding { font-size: .75rem; }
   .race-hud__settings { grid-template-columns: 1fr; }
 }
@@ -739,7 +748,7 @@ button {
   .race-hud__panel h1 { font-size: 1.8rem; margin-bottom: 5px; }
   .race-hud__mission-picker, .race-hud__settings { gap: 4px 8px; }
   .race-hud__mission-picker select { font-size: 1.1rem; }
-  .race-hud__mission-objective, .race-hud__tools button { font-size: .79rem; }
+  .race-hud__mission-objective, .race-hud__tools :is(button, a) { font-size: .79rem; }
   .race-hud__mission-picker button { margin-top: 6px; min-height: 44px; font-size: .94rem; }
   .race-hud__tools { margin-block: 4px; }
   .race-hud__onboarding { font-size: .72rem; padding-top: 6px; }

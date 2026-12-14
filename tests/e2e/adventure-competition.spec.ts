@@ -132,7 +132,7 @@ test.describe('M46 competition isolation — QA fixtures, not real chapter play'
         await page.addInitScript(({ key, value }) => {
           if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value))
         }, { key: SETTINGS_KEY, value: fixture })
-        await page.goto('/')
+        await page.goto('/?mode=explore')
         await expect.poll(async () => (await snapshot(page)).exploration.adventure.world.assetStatus).toBe('loaded')
         await press(page.locator('[data-adventure-start]'), touch)
         await expect.poll(async () => (await snapshot(page)).exploration.adventure.canInteract).toBe(true)
