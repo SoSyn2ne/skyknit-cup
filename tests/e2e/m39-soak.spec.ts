@@ -456,8 +456,8 @@ async function applyGuardian(
   page: Page,
   loadout: CharacterLoadout,
 ): Promise<void> {
-  await page.getByRole('button', { name: '캐릭터 꾸미기' }).click()
-  await page.getByLabel('캐릭터 형태').selectOption(loadout.characterId)
+  await page.getByRole('button', { name: '캐릭터 선택' }).click()
+  await page.getByLabel('캐릭터', { exact: true }).selectOption(loadout.characterId)
   await page.getByLabel('색상').selectOption(loadout.paletteId)
   await page.getByLabel('장식').selectOption(loadout.accessoryId)
   await expect
@@ -528,7 +528,7 @@ async function enterVolcanicRoundTrips(
   quality: SoakQuality,
   awayRegions: readonly OpenWorldRegionId[],
 ): Promise<RuntimeMeasurement> {
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await visitRegion(page, 'volcanic-archipelago', quality)
   for (const awayRegionId of awayRegions) {
     await visitRegion(
@@ -649,13 +649,13 @@ async function prewarmVolcanicVfxPools(
   readonly volcanic: readonly VolcanicVfxPoolKey[]
   readonly flight: readonly FlightEffectPoolKey[]
 }> {
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await visitRegion(page, 'volcanic-archipelago', 'high')
   await page.evaluate(() =>
     window.__DRAGON_RACE_TEST__?.qaExploreVolcanicChallenge(),
   )
   const contextAction = page.locator('[data-explore-context]')
-  await expect(contextAction).toHaveText('태양의 심장 · 냉각 봉인 도전')
+  await expect(contextAction).toHaveText('화산섬 레이스')
   await contextAction.click()
   await waitForVolcanicRace(page)
 
@@ -715,7 +715,7 @@ async function prewarmVolcanicVfxPools(
   )
   await waitForHostFrames(page)
   await prewarmEveryVolcanicGate(page)
-  await page.getByRole('button', { name: '미션 선택', exact: true }).click()
+  await page.getByRole('button', { name: '레이스 선택', exact: true }).click()
   await expect
     .poll(async () => {
       const snapshot = await readSnapshot(page)
@@ -740,7 +740,7 @@ async function runVolcanicMissionRetryPair(
     window.__DRAGON_RACE_TEST__?.qaExploreVolcanicChallenge(),
   )
   const contextAction = page.locator('[data-explore-context]')
-  await expect(contextAction).toHaveText('태양의 심장 · 냉각 봉인 도전')
+  await expect(contextAction).toHaveText('화산섬 레이스')
   await contextAction.click()
   await waitForVolcanicRace(page)
 
@@ -752,15 +752,15 @@ async function runVolcanicMissionRetryPair(
     const pausedElapsedMs = (await readSnapshot(page))?.race.elapsedMs
     await page.waitForTimeout(120)
     expect((await readSnapshot(page))?.race.elapsedMs).toBe(pausedElapsedMs)
-    await page.getByRole('button', { name: '계속 날기' }).click()
+    await page.getByRole('button', { name: '계속하기' }).click()
     await waitForVolcanicRace(page)
   }
 
   await finishVolcanicRace(page)
-  await page.getByRole('button', { name: '다시 달리기' }).click()
+  await page.getByRole('button', { name: '재도전' }).click()
   await waitForVolcanicRace(page)
   await finishVolcanicRace(page)
-  await page.getByRole('button', { name: '미션 선택', exact: true }).click()
+  await page.getByRole('button', { name: '레이스 선택', exact: true }).click()
   await expect
     .poll(async () => {
       const snapshot = await readSnapshot(page)

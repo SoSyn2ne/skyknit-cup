@@ -172,7 +172,7 @@ test.describe('Sky League offline record competition', () => {
     await startMission(page)
     await finishQaCourse(page)
 
-    await page.getByRole('button', { name: '다시 달리기' }).click()
+    await page.getByRole('button', { name: '재도전' }).click()
     await expect
       .poll(async () => (await snapshot(page))?.camera.ghostVisible, {
         timeout: 5_000,
@@ -339,7 +339,7 @@ test.describe('Sky League offline record competition', () => {
       sampleCountBeforeLoss,
     )
 
-    await page.getByRole('button', { name: '계속 날기' }).click()
+    await page.getByRole('button', { name: '계속하기' }).click()
     await expect
       .poll(async () => (await snapshot(page))?.race.phase)
       .toBe('racing')
@@ -435,7 +435,7 @@ test.describe('Sky League responsive surfaces', () => {
       'data-state',
       'renderer-ready',
     )
-    await page.getByRole('button', { name: '하늘 탐험' }).tap()
+    await page.getByRole('button', { name: '자유 비행' }).tap()
     await expect
       .poll(async () => (await snapshot(page))?.gameMode)
       .toBe('explore')

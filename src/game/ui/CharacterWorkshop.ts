@@ -40,19 +40,19 @@ export function createCharacterWorkshop(
 
   const title = document.createElement('h2')
   title.id = `${idPrefix}-title`
-  title.textContent = '캐릭터 꾸미기'
+  title.textContent = '캐릭터 선택'
 
   const description = document.createElement('p')
   description.className = 'character-workshop__description'
   description.textContent =
-    '비행 생명체의 형태와 색상, 장식을 골라 미리 확인하세요.'
+    '세 캐릭터의 속도와 조작은 같습니다.'
 
   const form = document.createElement('div')
   form.className = 'character-workshop__fields'
 
   const characterLabel = document.createElement('label')
   characterLabel.htmlFor = `${idPrefix}-character`
-  characterLabel.textContent = '캐릭터 형태'
+  characterLabel.textContent = '캐릭터'
   const characterSelect = document.createElement('select')
   characterSelect.id = characterLabel.htmlFor
   for (const character of CHARACTER_CATALOG) {
@@ -113,7 +113,7 @@ export function createCharacterWorkshop(
   apply.textContent = '적용'
   const back = document.createElement('button')
   back.type = 'button'
-  back.textContent = '돌아가기'
+  back.textContent = '취소'
   actionRow.append(apply, back)
 
   dialog.append(title, description, guardianDescription, form, actionRow)

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { createStaticPrelitMaterial, getStaticWorldLighting } from './staticPrelitMaterial'
+import { createCanyonWater } from '../../canyonWater'
+import { WINDMILL_VILLAGE_ORIGIN, WINDMILL_VILLAGE_PAD } from './windmillVillage'
 
 import type { Vec3Value } from '../flight/flightModel'
 import type { RenderQualityTier } from '../quality/qualityPolicy'
@@ -34,6 +36,7 @@ export interface OpenWorldAssetLoader {
 export interface CreateOpenWorldOptions {
   readonly qualityTier?: RenderQualityTier
   readonly assetLoader?: OpenWorldAssetLoader
+  readonly reducedMotion?: () => boolean
 }
 
 export interface OpenWorldVisual {
@@ -60,6 +63,8 @@ interface LoadedRegion {
   status: OpenWorldAssetStatus
   lavaTimeUniforms: Array<{ value: number }>
   animationTargets: RegionAnimationTarget[]
+  villageMixer?: THREE.AnimationMixer
+  updateVillageWater?: (time: number) => void
   meshCount: number
 }
 
@@ -81,8 +86,58 @@ function assetUrl(
 function createDefaultLoader(): OpenWorldAssetLoader {
   const loader = new GLTFLoader()
   return {
-    load: async (url) => (await loader.loadAsync(url)).scene,
+    load: async (url) => {
+      if (!url.endsWith('.gz')) return (await loader.loadAsync(url)).scene
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`Village model HTTP ${response.status}`)
+      const blob = await response.blob()
+      const magic = new Uint8Array(await blob.slice(0, 2).arrayBuffer())
+      // Some hosts set Content-Encoding: gzip for .gz and the browser decodes it first.
+      const bytes = magic[0] === 0x1f && magic[1] === 0x8b
+        ? await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+        : await blob.arrayBuffer()
+      const model = await loader.parseAsync(bytes, '')
+      model.scene.animations = model.animations
+      return model.scene
+    },
   }
+}
+
+function loadCanyonWithVillage(loader: OpenWorldAssetLoader, region: OpenWorldRegion, tier: RenderQualityTier, scene: THREE.Scene) {
+  return Promise.allSettled([
+    loader.load(assetUrl(region.id, tier)),
+    loader.load(`${import.meta.env.BASE_URL}assets/models/world/windmill-village-${tier}.glb.gz`),
+  ]).then(([canyon, village]) => {
+    const scenery = canyon.status === 'fulfilled' ? canyon.value : createFallback(region)
+    scenery.userData.canyonFallback = canyon.status === 'rejected'
+    // Retain the strata baked into the older canyon rocks, with the same
+    // blue-violet shade and sunlit limestone palette as the new east bank.
+    scenery.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return
+      const materials = Array.isArray(object.material) ? object.material : [object.material]
+      for (const material of materials) {
+        if (material instanceof THREE.MeshStandardMaterial && /^M_Canyon_(Rock|Strata)$/.test(material.name)) {
+          material.color.setRGB(.38, .88, 2.05)
+        }
+      }
+    })
+    if (village.status === 'fulfilled') {
+      const model = village.value
+      if (tier === 'low') applyStaticLighting(model, scene)
+      model.position.set(WINDMILL_VILLAGE_ORIGIN.x - region.center.x,
+        WINDMILL_VILLAGE_ORIGIN.y - region.center.y, WINDMILL_VILLAGE_ORIGIN.z - region.center.z)
+      scenery.add(model)
+      scenery.animations = model.animations
+    } else {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(7.35, .32, 6),
+        fallbackMaterial(0x916948, 0x20150b))
+      plank.name = 'VillageLaunchFallback'
+      const pad = WINDMILL_VILLAGE_PAD.position
+      plank.position.set(pad.x - region.center.x, pad.y - region.center.y - .16, pad.z - region.center.z)
+      scenery.add(plank)
+    }
+    return scenery
+  })
 }
 
 function fallbackMaterial(
@@ -318,8 +373,7 @@ function applyFestivalAestheticRefinement(
   })
 }
 
-function applyFestivalStaticLighting(root: THREE.Object3D, scene: THREE.Scene, regionId: OpenWorldRegionId): void {
-  if (regionId !== 'festival-hub') return
+function applyStaticLighting(root: THREE.Object3D, scene: THREE.Scene): void {
   const lighting = getStaticWorldLighting(scene)
   if (!lighting) return
   const converted = new Map<THREE.Material, THREE.Material>()
@@ -500,6 +554,12 @@ function inspectRegionAsset(root: THREE.Object3D): {
 
 function removeCurrentAsset(entry: LoadedRegion): void {
   if (entry.asset === null) return
+  if (entry.villageMixer !== undefined) {
+    entry.villageMixer.stopAllAction()
+    entry.villageMixer.uncacheRoot(entry.asset)
+    entry.villageMixer = undefined
+  }
+  entry.updateVillageWater = undefined
   disposeObject(entry.asset)
   entry.asset = null
   entry.lavaTimeUniforms = []
@@ -525,6 +585,7 @@ export function createOpenWorld(
   const clearLoadedRegions = (): void => {
     for (const entry of loaded.values()) {
       entry.requestVersion += 1
+      removeCurrentAsset(entry)
       disposeObject(entry.container)
     }
     loaded.clear()
@@ -541,7 +602,10 @@ export function createOpenWorld(
     entry.lod = requestedLod
     entry.status = 'loading'
 
-    void loader.load(assetUrl(entry.region.id, requestedLod)).then(
+    const request = entry.region.id === 'wind-canyon'
+      ? loadCanyonWithVillage(loader, entry.region, requestedLod, scene)
+      : loader.load(assetUrl(entry.region.id, requestedLod))
+    void request.then(
       (asset) => {
         if (
           disposed ||
@@ -554,16 +618,27 @@ export function createOpenWorld(
         removeCurrentAsset(entry)
         applyFestivalLanternStyle(asset, entry.region.id)
         applyFestivalAestheticRefinement(asset, entry.region.id)
-        applyFestivalStaticLighting(asset, scene, entry.region.id)
+        if (entry.region.id === 'festival-hub') applyStaticLighting(asset, scene)
         entry.lavaTimeUniforms = applyVolcanicLavaStyle(asset, entry.region.id)
         applyVolcanicRenderPolicy(asset, entry.region.id)
         applyShadowPolicy(asset, requestedLod, entry.region.id)
+        if (entry.region.id === 'wind-canyon') {
+          if (asset.animations.length > 0) {
+            entry.villageMixer = new THREE.AnimationMixer(asset)
+            for (const clip of asset.animations) entry.villageMixer.clipAction(clip).play()
+          }
+          const falls = asset.getObjectByName('Eastbank_falls')
+          if (falls instanceof THREE.Mesh) {
+            falls.castShadow = false
+            entry.updateVillageWater = createCanyonWater(asset, requestedLod)
+          }
+        }
         const inspection = inspectRegionAsset(asset)
         entry.asset = asset
         entry.animationTargets = inspection.animationTargets
         entry.meshCount = inspection.meshCount
         entry.container.add(asset)
-        entry.status = 'loaded'
+        entry.status = asset.userData.canyonFallback ? 'fallback' : 'loaded'
       },
       () => {
         if (
@@ -638,6 +713,7 @@ export function createOpenWorld(
       for (const [id, entry] of loaded) {
         if (next.has(id)) continue
         entry.requestVersion += 1
+        removeCurrentAsset(entry)
         disposeObject(entry.container)
         loaded.delete(id)
         refreshLoadedRegionIds()
@@ -649,6 +725,8 @@ export function createOpenWorld(
       }
       for (const entry of loaded.values()) {
         ensureRegionLod(entry, position)
+        entry.villageMixer?.setTime(simulationSeconds)
+        entry.updateVillageWater?.(options.reducedMotion?.() ? 0 : simulationSeconds)
         for (const uniform of entry.lavaTimeUniforms) {
           uniform.value = simulationSeconds
         }

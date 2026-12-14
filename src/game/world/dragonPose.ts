@@ -1,4 +1,5 @@
 import type { CharacterMotionProfile } from '../customization/characterCatalog'
+import { FLIGHT_TUNING } from '../flight/flightModel'
 
 export type GuardianWingMode =
   | 'glide'
@@ -14,9 +15,21 @@ export interface DragonPoseInput {
   readonly collisionFeedbackSeconds: number
   readonly animationSeconds: number
   readonly motionProfile?: CharacterMotionProfile
+  readonly activeFlight?: boolean
+  readonly reducedMotion?: boolean
+}
+
+export interface DragonFlightArticulation {
+  readonly heave: number
+  readonly wristFlex: number
+  readonly delayedStroke: number
+  readonly sweep: number
+  readonly rollTrim: number
+  readonly hipPitch: number
 }
 
 export interface DragonPoseState {
+  readonly flightArticulation?: DragonFlightArticulation
   readonly wingMode: GuardianWingMode
   readonly shoulderBankRadians: number
   readonly bodyBankRadians: number
@@ -55,6 +68,7 @@ interface GuardianPoseProfile {
 }
 
 const BOOST_LAUNCH_DURATION_SECONDS = 0.18
+const DRAGON_POWER_STROKE = [[0, -.075], [.29, -.54], [.55, 1.04], [.70, .78], [1, -.075]] as const
 
 const GUARDIAN_POSE_PROFILES: Readonly<
   Record<CharacterMotionProfile, GuardianPoseProfile>
@@ -200,6 +214,31 @@ function resolveWingMode(input: DragonPoseInput): GuardianWingMode {
     : 'cruise'
 }
 
+// The shoulder rises slowly, drives down quickly, then unloads before recovery.
+// Negative angles raise the wings on this rig; crossing zero on the power stroke
+// continues to drive the existing wingbeat sound.
+function powerStroke(phase: number): number {
+  for (let i = 1; i < DRAGON_POWER_STROKE.length; i++) {
+    const [end, to] = DRAGON_POWER_STROKE[i]
+    if (phase > end) continue
+    const [start, from] = DRAGON_POWER_STROKE[i - 1]
+    const t = (phase - start) / (end - start)
+    return from + (to - from) * t * t * (3 - 2 * t)
+  }
+  return -.075
+}
+
+function dragonStroke(seconds: number, mode: GuardianWingMode): number {
+  const phase = seconds % 5.4
+  if (mode === 'boost' || mode === 'dive') return -.065
+  if (mode === 'climb') return powerStroke((seconds % .92) / .92) * 1.08
+  if (phase < .96) return powerStroke(phase / .96)
+  if (phase < 2.02) return powerStroke((phase - .96) / 1.06) * .87
+  if (phase > 4.31) return powerStroke((phase - 4.31) / 1.09) * .95
+  const glide = (phase - 2.02) / 2.29
+  return -.075 + .058 * Math.sin(glide * Math.PI) * Math.sin(glide * Math.PI * 3)
+}
+
 function getPoseProfile(input: DragonPoseInput): GuardianPoseProfile {
   return GUARDIAN_POSE_PROFILES[input.motionProfile ?? 'dragon']
 }
@@ -238,11 +277,24 @@ export function stepDragonPose(
 
   const profile = getPoseProfile(input)
   const wingMode = resolveWingMode(input)
-  const shoulderBankRadians = finiteOrZero(input.bankRadians)
+  const animationSeconds = Math.max(0, finiteOrZero(input.animationSeconds))
+  const activeDragon = input.activeFlight === true && (input.motionProfile ?? 'dragon') === 'dragon'
+  const strength = input.reducedMotion ? .48 : 1
+  const wingFlapRadians = activeDragon
+    ? follow(state.wingFlapRadians, dragonStroke(animationSeconds, wingMode) * strength, 20, dt)
+    : Math.sin(animationSeconds * Math.PI * 2 * profile.flapFrequency +
+      profile.flapPhaseRadians) * profile.flapAmplitude[wingMode]
+  // The simulation banks by 30 degrees. Lead the turn visually with the
+  // shoulders and ease into the limit without increasing the actual yaw rate.
+  const flightBank = finiteOrZero(input.bankRadians)
+  const turn = Math.max(-1, Math.min(1, flightBank / FLIGHT_TUNING.maxBankRadians))
+  const shoulderBankRadians = activeDragon
+    ? turn * (input.reducedMotion ? .6 : 1.29 - .29 * turn * turn)
+    : flightBank
   const bodyBankRadians = follow(
     state.bodyBankRadians,
     shoulderBankRadians,
-    profile.bodyFollowRate,
+    activeDragon ? 10 : profile.bodyFollowRate,
     dt,
   )
   const bodyPitchRadians = follow(
@@ -259,8 +311,8 @@ export function stepDragonPose(
   )
   const headYawRadians = follow(
     state.headYawRadians,
-    shoulderBankRadians * profile.headYawScale,
-    profile.headFollowRate,
+    shoulderBankRadians * (activeDragon ? .23 : profile.headYawScale),
+    activeDragon ? 13 : profile.headFollowRate,
     dt,
   )
   const wingFoldRadians = follow(
@@ -277,12 +329,12 @@ export function stepDragonPose(
   )
   const tailYawRadians: number[] = []
   const tailPitchRadians: number[] = []
-  let target = -shoulderBankRadians * 0.72
+  let target = -flightBank * (activeDragon ? .43 : .72)
 
   for (const [index, rate] of profile.tailFollowRates.entries()) {
     const value = follow(
       state.tailYawRadians[index] ?? 0,
-      target,
+      target + (activeDragon ? strength * .078 * Math.sin(animationSeconds * 2.8 - index * .88) : 0),
       rate,
       dt,
     )
@@ -291,7 +343,8 @@ export function stepDragonPose(
 
     const pitchValue = follow(
       state.tailPitchRadians[index] ?? 0,
-      bodyPitchRadians * profile.tailPitchScale,
+      bodyPitchRadians * profile.tailPitchScale +
+        (activeDragon ? strength * .043 * Math.sin(animationSeconds * 3.1 - index * .74) : 0),
       rate,
       dt,
     )
@@ -304,11 +357,23 @@ export function stepDragonPose(
     18,
     dt,
   )
-  const animationSeconds = Math.max(0, finiteOrZero(input.animationSeconds))
-  const wingFlapRadians = Math.sin(
-    animationSeconds * Math.PI * 2 * profile.flapFrequency +
-      profile.flapPhaseRadians,
-  ) * profile.flapAmplitude[wingMode]
+  let flightArticulation: DragonFlightArticulation | undefined
+  if (activeDragon) {
+    const previous = state.flightArticulation
+    const delayedStroke = follow(previous?.delayedStroke ?? wingFlapRadians, wingFlapRadians, 5.6, dt)
+    const airCurrent = strength * Math.sin(animationSeconds * 2.6)
+    const rollTrim = follow(previous?.rollTrim ?? 0,
+      shoulderBankRadians * .085 * strength + airCurrent * .024, 12, dt)
+    flightArticulation = {
+      delayedStroke,
+      wristFlex: Math.max(-1, Math.min(1, (wingFlapRadians - delayedStroke) * 1.85 + airCurrent * .09)),
+      heave: follow(previous?.heave ?? 0, delayedStroke * .29 + airCurrent * .028, 9, dt),
+      sweep: follow(previous?.sweep ?? 0,
+        input.isBoosting ? .48 : wingMode === 'dive' ? .27 : .05 + Math.max(0, -wingFlapRadians) * .37, 8, dt),
+      hipPitch: follow(previous?.hipPitch ?? 0, input.isBoosting ? -.95 : -.62 + delayedStroke * .16, 6, dt),
+      rollTrim,
+    }
+  }
   const boostJustStarted = input.isBoosting && !state.wasBoosting
   const boostLaunchRemainingSeconds = input.isBoosting
     ? boostJustStarted
@@ -346,6 +411,7 @@ export function stepDragonPose(
   )
 
   return {
+    flightArticulation,
     wingMode,
     shoulderBankRadians,
     bodyBankRadians,

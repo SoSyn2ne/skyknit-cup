@@ -63,7 +63,7 @@ test('opens exploration and streams all four regions inside every required viewp
   page.on('pageerror', (error) => errors.push(error.message))
 
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect(page.locator('#app')).toHaveAttribute('data-game-mode', 'explore')
   await expect(page.locator('[data-explore-region]')).toBeVisible()
 
@@ -160,7 +160,7 @@ test('starts the four-stage volcanic challenge without overwriting the legacy ra
   )
 
   const context = page.locator('[data-explore-context]')
-  await expect(context).toHaveText('태양의 심장 · 냉각 봉인 도전')
+  await expect(context).toHaveText('화산섬 레이스')
   await context.click()
   await expect
     .poll(() =>
@@ -200,6 +200,9 @@ test('starts the four-stage volcanic challenge without overwriting the legacy ra
   for (let checkpoint = 0; checkpoint < 4; checkpoint += 1) {
     await page.evaluate(() => window.__DRAGON_RACE_TEST__?.qaPassCheckpoint())
   }
+  await expect.poll(() => page.evaluate(() =>
+    window.__DRAGON_RACE_TEST__?.snapshot()?.audio,
+  )).toMatchObject({ coolingSealCues: 3, eruptionEscapeCues: 1, finishCues: 0 })
   await expect
     .poll(() =>
       page.evaluate(
@@ -239,7 +242,7 @@ test('streams region art again after returning to missions and re-entering explo
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'single lifecycle contract')
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -251,8 +254,8 @@ test('streams region art again after returning to missions and re-entering explo
     .toBe('loaded')
 
   await page.getByRole('button', { name: '일시정지' }).click()
-  await page.getByRole('button', { name: '미션 선택으로' }).click()
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
 
   await expect
     .poll(() =>
@@ -302,8 +305,8 @@ test('streams region art again after an exploration race round trip', async ({
       page.evaluate(() => window.__DRAGON_RACE_TEST__?.snapshot()?.race.phase),
     )
     .toBe('finished')
-  await page.getByRole('button', { name: '미션 선택' }).click()
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
 
   await expect
     .poll(() =>
@@ -338,10 +341,10 @@ test('keeps renderer memory stable across quality changes and exploration re-ent
       (await page.locator('#app').getAttribute('data-game-mode')) === 'explore'
     ) {
       await page.getByRole('button', { name: '일시정지' }).click()
-      await page.getByRole('button', { name: '미션 선택으로' }).click()
+      await page.getByRole('button', { name: '레이스 선택' }).click()
     }
     await page.locator('.race-hud__quality select').selectOption(quality)
-    await page.getByRole('button', { name: '하늘 탐험' }).click()
+    await page.getByRole('button', { name: '자유 비행' }).click()
     await page.evaluate(() =>
       window.__DRAGON_RACE_TEST__?.qaExploreRegion('festival-hub'),
     )
@@ -381,8 +384,8 @@ test('keeps renderer memory stable across quality changes and exploration re-ent
 test('persists a selected destination across reload', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'single persistence contract')
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await page.getByRole('button', { name: '바람 협곡' }).click()
   await expect
     .poll(() =>
@@ -391,7 +394,7 @@ test('persists a selected destination across reload', async ({ page }, testInfo)
     .toBe('wind-canyon')
 
   await page.reload()
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(() =>
       page.evaluate(() => window.__DRAGON_RACE_TEST__?.snapshot()?.exploration.destinationRegionId),

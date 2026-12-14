@@ -81,9 +81,9 @@ test('M46 lighting fixture preserves restored rewards through high low high and 
   const memory: number[] = []
   for (const [index, quality] of ['high', 'low', 'high'].entries()) {
     await page.getByRole('button', { name: '일시정지', exact: true }).click()
-    await page.getByRole('button', { name: '미션 선택으로', exact: true }).click()
+    await page.getByRole('button', { name: '레이스 선택', exact: true }).click()
     await page.locator('.race-hud__quality select').selectOption(quality)
-    await page.getByRole('button', { name: '하늘 탐험', exact: true }).click()
+    await page.getByRole('button', { name: '자유 비행', exact: true }).click()
     await expect.poll(async () => (await state())?.exploration.regionAssets.find(asset => asset.id === 'festival-hub'))
       .toMatchObject({ id: 'festival-hub', lod: quality, status: 'loaded' })
     await expect.poll(async () => (await state())?.exploration.adventure.world).toMatchObject({

@@ -79,7 +79,11 @@ import {
   type ExplorationFlightState,
   type ExplorationMovement,
 } from './exploration/explorationFlight'
-import { resolveExplorationObstacleCollision } from './exploration/explorationCollision'
+import { resolveExplorationObstacleCollision, resolveGroundClearance } from './exploration/explorationCollision'
+import { openingSurfaceContact } from './world/openingValleySurface'
+import { raceRegion, regionalCourse, type RaceRegion } from './world/raceRegion'
+import { regionRecords } from './persistence/regionRecords'
+import { regionObstacles } from './world/regionLandmarks'
 import {
   isFlightStartCode,
   KeyboardInput,
@@ -92,7 +96,6 @@ import {
   DEFAULT_SETTINGS,
   readSettings,
   recordCoinCompetitionResult,
-  saveSettings,
 } from './persistence/records'
 import {
   applyAdaptiveQuality,
@@ -202,6 +205,12 @@ import {
   getRegionById,
   type OpenWorldRegionId,
 } from './world/openWorldRegions'
+import { sampleAirwayWind, stepAirwaySites, type AirwaySiteId } from './world/airwayAtlas'
+import { AIRWAY_OBSTACLES, createAirwayLandmarks } from './world/airwayLandmarks'
+import { WINDMILL_VILLAGE_COLLIDERS, WINDMILL_VILLAGE_HEADING, WINDMILL_VILLAGE_PAD } from './world/windmillVillage'
+import { getExplorationSurfaceHeight } from './world/explorationSurface'
+import { createRegionalQuarters, QUARTER_OBSTACLES } from './world/regionalQuarters'
+import { DISTRICTS, REGIONAL_ACTIVITIES, getDistrictForSite, getRegionalGuidance, departureHeading, stepRegionalActivity, type RegionalActivityId, type RegionalRun } from './world/regionalActivities'
 import {
   FESTIVAL_HUB_CHALLENGE_BEACON,
   FESTIVAL_HUB_COLLIDERS,
@@ -327,6 +336,14 @@ export interface FlightDebugSnapshot {
     readonly journey: FestivalJourney
     readonly discoveryNotice: string | null
     readonly destinationRegionId: OpenWorldRegionId | null
+    readonly airway: {
+      readonly visitedIds: readonly AirwaySiteId[]
+      readonly destinationId: AirwaySiteId | null
+      readonly completedActivities: readonly RegionalActivityId[]
+      readonly regionalRun: RegionalRun | null
+      readonly notice: string | null
+      readonly landmarks: ReturnType<ReturnType<typeof createAirwayLandmarks>['debugSnapshot']>
+    }
     readonly loadedRegionIds: readonly OpenWorldRegionId[]
     readonly regionAssets: readonly OpenWorldRegionAssetSnapshot[]
     readonly regionMeshCount: number
@@ -375,6 +392,9 @@ export interface RendererSession {
 }
 
 export interface RendererRecoveryState {
+  readonly region?: RaceRegion
+  readonly regionalRun?: RegionalRun | null
+  readonly canReturnToFlight?: boolean
   readonly raceState: RaceState
   readonly flightState: FlightState
   readonly previousBestTimeMs: number | null
@@ -648,6 +668,8 @@ export function createRenderer(
   let pendingAdventureWorld: AdventureWorldVisual | null = null
   let pendingBoostGauge: BoostGauge | null = null
   let pendingOpenWorld: OpenWorldVisual | null = null
+  let pendingAirways: ReturnType<typeof createAirwayLandmarks> | null = null
+  let pendingQuarters: ReturnType<typeof createRegionalQuarters> | null = null
   let pendingOpenWorldActivities: OpenWorldActivitiesVisual | null = null
   let pendingVolcanicActivities: VolcanicActivitiesVisual | null = null
   let pendingCoinCourseVisual: CoinCourseVisual | null = null
@@ -669,7 +691,7 @@ export function createRenderer(
 
     canvas.className = 'game-canvas'
     canvas.setAttribute('role', 'img')
-    canvas.setAttribute('aria-label', `${GAME_TITLE} 공중 레이스`)
+    canvas.setAttribute('aria-label', `${GAME_TITLE} 게임 화면`)
     canvas.tabIndex = 0
     canvas.dataset.rendererReady = 'true'
 
@@ -694,9 +716,9 @@ export function createRenderer(
       recordStorage = null
     }
 
-    const storedSettings =
-      recovery?.raceState.persistent ??
-      (recordStorage === null
+    const entry = new URLSearchParams(window.location.search)
+    let region = recovery?.region ?? raceRegion(entry.get('region'))
+    const baseSettings = recordStorage === null
         ? {
             ...DEFAULT_SETTINGS,
             missionGrades: {},
@@ -709,7 +731,9 @@ export function createRenderer(
               ],
             },
           }
-        : readSettings(recordStorage))
+        : readSettings(recordStorage)
+    const records = regionRecords(recordStorage,baseSettings)
+    const storedSettings = recovery?.raceState.persistent ?? records.read(region,baseSettings)
     const gameAudio = createGameAudio(
       undefined,
       storedSettings.muted,
@@ -765,8 +789,13 @@ export function createRenderer(
     )
     const openWorld = createOpenWorld(scene, {
       qualityTier: renderQuality.tier,
+      reducedMotion: () => reducedMotionQuery.matches || forceReducedMotion,
     })
     pendingOpenWorld = openWorld
+    const airways = createAirwayLandmarks(scene, () => reducedMotionQuery.matches || forceReducedMotion)
+    pendingAirways = airways
+    const quarters = createRegionalQuarters(scene)
+    pendingQuarters = quarters
     const adventureWorld = createAdventureWorld(scene)
     pendingAdventureWorld = adventureWorld
     const openWorldActivities = createOpenWorldActivities(
@@ -794,7 +823,7 @@ export function createRenderer(
         courseId: 'skyknot',
         checkpointCount: SKYKNOT_COURSE.length,
         boostCapacity: FLIGHT_TUNING.boostCapacity,
-        spawnPosition: getCourseDefinition('skyknot').startAnchor.position,
+        spawnPosition: regionalCourse(region).startAnchor.position,
         persistent: storedSettings,
       })
     if (recovery === undefined) {
@@ -805,8 +834,8 @@ export function createRenderer(
     }
     let previousBestTimeMs =
       recovery?.previousBestTimeMs ?? raceState.persistent.bestTimeMs
-    const getActiveRaceCourse = () =>
-      getCourseDefinition(raceState.config.courseId ?? 'skyknot')
+    const getActiveRaceCourse = () => raceState.config.courseId === 'volcanic-archipelago'
+      ? getCourseDefinition('volcanic-archipelago') : regionalCourse(region)
     const initialRaceCourse = getActiveRaceCourse()
     sandbox.setCourse(initialRaceCourse.checkpoints)
     let flightState = createInitialFlightState(
@@ -815,10 +844,15 @@ export function createRenderer(
         headingRadians: initialRaceCourse.startAnchor.headingRadians,
       },
     )
-    const requestedRaceEntry = new URLSearchParams(window.location.search).get('mode') === 'race'
+    sandbox.setRegion(region)
+    const requestedRaceEntry = entry.get('mode') === 'race'
+    const villageLaunch = entry.get('mode') === 'explore' && entry.get('launch') === 'windmill-village'
+    const districtLaunch = entry.get('mode') === 'explore' ? getDistrictForSite(entry.get('launch')) : undefined
+    const airwayLaunch = villageLaunch || !!districtLaunch
     let gameMode: 'race' | 'explore' = recovery?.gameMode ?? (requestedRaceEntry ? 'race' : 'explore')
+    let canReturnToFlight = recovery?.canReturnToFlight ?? false
     let adventureProgress = cloneAdventureProgress(raceState.persistent.adventure ?? EMPTY_ADVENTURE_PROGRESS)
-    let adventureIntro = gameMode === 'explore' && (recovery === undefined || !adventureProgress.started)
+    let adventureIntro = !airwayLaunch && gameMode === 'explore' && (recovery === undefined || !adventureProgress.started)
     let adventureNotice: string | null = null
     let adventureNoticeUntil = 0
     let adventureSenseUntil = 0
@@ -826,6 +860,8 @@ export function createRenderer(
     let adventureDeviceOpen = false
     const baseLandingPads = [
       ADVENTURE_LANDING_PAD,
+      WINDMILL_VILLAGE_PAD,
+      ...DISTRICTS.map(district => district.pad),
       ...OPEN_WORLD_REGIONS.filter(
         ({ id }) => id !== 'festival-hub',
       ).map((region) => region.landingPad),
@@ -837,6 +873,9 @@ export function createRenderer(
     const explorationColliders = [
       ...FESTIVAL_HUB_COLLIDERS,
       ...VOLCANIC_ARCHIPELAGO_COLLIDERS,
+      ...WINDMILL_VILLAGE_COLLIDERS,
+      ...AIRWAY_OBSTACLES,
+      ...QUARTER_OBSTACLES,
     ]
     const savedExploration = raceState.persistent.exploration
     const savedLandingPadId =
@@ -878,11 +917,13 @@ export function createRenderer(
           ? { ...restoredExplorationPosition }
           : null,
       }
-    if (gameMode === 'explore' && !adventureProgress.started && recovery === undefined) {
-      const position = { ...ADVENTURE_LANDING_PAD.position, y: ADVENTURE_LANDING_PAD.position.y + EXPLORATION_TUNING.landedHeight }
+    if (gameMode === 'explore' && (airwayLaunch || !adventureProgress.started) && recovery === undefined) {
+      const pad = districtLaunch?.pad ?? (villageLaunch ? WINDMILL_VILLAGE_PAD : ADVENTURE_LANDING_PAD)
+      const heading = districtLaunch ? departureHeading(districtLaunch) : villageLaunch ? WINDMILL_VILLAGE_HEADING : ADVENTURE_HOME.headingRadians
+      const position = { ...pad.position, y: pad.position.y + EXPLORATION_TUNING.landedHeight }
       explorationState = {
-        ...createExplorationFlightState({ position, headingRadians: ADVENTURE_HOME.headingRadians, speed: 0 }),
-        movement: 'landed', landingPadId: ADVENTURE_LANDING_PAD.id, movementStart: position,
+        ...createExplorationFlightState({ position, headingRadians: heading, speed: 0 }),
+        movement: 'landed', landingPadId: pad.id, movementStart: position,
       }
     }
     let discoveredRegionIds = [
@@ -896,6 +937,20 @@ export function createRenderer(
     ]
     let destinationRegionId =
       raceState.persistent.exploration.destinationRegionId
+    let airwayVisits = [...(savedExploration.airway?.visitedIds ?? [])]
+    let airwayDestination = savedExploration.airway?.destinationId ?? null
+    let completedActivities = [...(savedExploration.airway?.completedActivities ?? [])]
+    let regionalRun = recovery?.regionalRun ?? null
+    if (districtLaunch && !recovery) {
+      airwayDestination = districtLaunch.site
+      destinationRegionId = null
+    }
+    if (villageLaunch && recovery === undefined && airwayDestination === null && destinationRegionId === null) {
+      airwayDestination = 'ribbon-viaduct'
+    }
+    const lastAirwayReaction = new Map<AirwaySiteId, number>()
+    let airwayNotice: string | null = null
+    let airwayNoticeUntil = 0
     let explorationPaused = recovery?.explorationPaused ?? false
     let mapOpen = recovery?.mapOpen ?? false
     let coinRunState = recovery?.coinRunState ?? createCoinRunState()
@@ -992,6 +1047,7 @@ export function createRenderer(
     }
 
     const resetExplorationEnvironment = (): void => {
+      regionalRun = null
       explorationCollisionState = createCollisionState()
       lastExplorationObstacleId = null
       activeWindZoneIds = []
@@ -1004,6 +1060,9 @@ export function createRenderer(
 
     const syncRaceCourse = () => {
       const course = getActiveRaceCourse()
+      if (raceState.config.spawnPosition.y !== course.startAnchor.position.y) {
+        raceState = {...raceState,config:{...raceState.config,spawnPosition:course.startAnchor.position}}
+      }
       sandbox.setCourse(course.checkpoints)
       if (gameMode === 'race') {
         if (course.id === 'volcanic-archipelago') {
@@ -1033,6 +1092,8 @@ export function createRenderer(
         visualSimulationSeconds,
         0,
         raceState.run.nextCheckpointIndex,
+        0,
+        raceState.phase === 'ready' ? 'ready' : 'race',
       )
       clearInputs()
     }
@@ -1248,31 +1309,27 @@ export function createRenderer(
       const checkpoint = getActiveRaceCourse().checkpoints[checkpointIndex]
       const persistentBeforePass = raceState.persistent
       const checkpointBeforePass = raceState.run.nextCheckpointIndex
-      const phaseBeforePass = raceState.phase
       raceState = recordCheckpointPass(raceState, checkpointIndex)
 
       if (raceState.run.nextCheckpointIndex > checkpointBeforePass) {
         sandbox.triggerGatePass(checkpointIndex)
-        if (checkpoint?.kind === 'cooling-seal') {
-          gameAudio.playCoolingSeal()
-        } else if (checkpoint?.kind === 'escape') {
+        if (checkpoint?.kind === 'escape') {
           gameAudio.playEruptionEscape()
+        } else if (raceState.phase === 'finished') {
+          gameAudio.playFinish()
+        } else if (checkpoint?.kind === 'cooling-seal') {
+          gameAudio.playCoolingSeal(checkpointIndex)
         } else {
-          gameAudio.playGate()
+          gameAudio.playGate(checkpointIndex)
         }
-      }
-
-      if (phaseBeforePass !== 'finished' && raceState.phase === 'finished') {
-        gameAudio.playFinish()
-        finishRaceGhostAttempt()
+        if (raceState.phase === 'finished') finishRaceGhostAttempt()
       }
 
       if (
         raceState.phase === 'finished' &&
-        raceState.persistent !== persistentBeforePass &&
-        recordStorage !== null
+        raceState.persistent !== persistentBeforePass
       ) {
-        saveSettings(recordStorage, raceState.persistent)
+        records.save(region, raceState.persistent)
       }
     }
 
@@ -1414,9 +1471,7 @@ export function createRenderer(
     }
 
     const savePersistentSettings = (): void => {
-      if (recordStorage !== null) {
-        saveSettings(recordStorage, raceState.persistent)
-      }
+      records.save(region, raceState.persistent)
     }
 
     const toggleMute = (): void => {
@@ -1534,6 +1589,10 @@ export function createRenderer(
             destinationRegionId,
             discoveredLandmarkIds: [...discoveredLandmarkIds],
             traversedWindZoneIds: [...traversedWindZoneIds],
+            ...(airwayVisits.length || airwayDestination || completedActivities.length ? {
+              airway: { visitedIds: [...airwayVisits], destinationId: airwayDestination,
+                ...(completedActivities.length ? {completedActivities} : {}) },
+            } : {}),
           },
         },
       }
@@ -1592,16 +1651,18 @@ export function createRenderer(
         const selected = selectRaceMission(raceState, missionId)
         if (selected.mission.selectedMissionId !== missionId) {
           discoveryNotice =
-            '태양의 심장은 ‘황금 하늘매듭’ 동메달을 획득하면 열립니다.'
+          '타임 어택에서 브론즈를 따면 화산섬이 열립니다.'
           discoveryNoticeRemainingSeconds = 3.5
           return false
         }
         raceState = selected
       }
       syncExplorationPersistence()
+      canReturnToFlight = true
       resetExplorationEnvironment()
       gameMode = 'race'
       gameAudio.setMusicActive(true)
+      void gameAudio.unlock()
       resetCoinRunAttempt()
       explorationPaused = false
       mapOpen = false
@@ -1709,7 +1770,7 @@ export function createRenderer(
     resourceNotice.setAttribute('role', 'status')
     resourceNotice.setAttribute('aria-live', 'polite')
     resourceNotice.textContent =
-      '정밀 캐릭터 모델을 불러오지 못해 간소화 모델로 비행합니다.'
+      '캐릭터를 불러올 수 없어 기본 모델로 표시합니다.'
     resourceNotice.hidden = true
     host.append(resourceNotice)
     let characterPreviewRequestId = 0
@@ -1762,6 +1823,19 @@ export function createRenderer(
     })
     pendingStoryPrologue = storyPrologue
     const raceHud = createRaceHud(host, {
+      selectRegion: (next) => {
+        if (raceState.phase !== 'ready' || next === region) return
+        region = next
+        raceState = {...raceState,persistent:records.read(region,raceState.persistent)}
+        previousBestTimeMs = raceState.persistent.bestTimeMs
+        sandbox.setRegion(region)
+        clearRaceGhostAttempt()
+        resetFlight()
+        const url = new URL(window.location.href)
+        if (region === 'valley') url.searchParams.delete('region')
+        else url.searchParams.set('region', region)
+        window.history.replaceState(window.history.state, '', url)
+      },
       start: () => {
         gameMode = 'race'
         gameAudio.setMusicActive(true)
@@ -1780,7 +1854,9 @@ export function createRenderer(
         resetExplorationEnvironment()
         clearRaceGhostAttempt()
         gameMode = 'explore'
-        adventureIntro = !requestedRaceEntry && !adventureProgress.started
+        if (canReturnToFlight) raceState = transitionRace(raceState, { type: 'RETURN_TO_READY' })
+        adventureIntro = !canReturnToFlight && !requestedRaceEntry && !airwayLaunch && !adventureProgress.started
+        canReturnToFlight = false
         explorationPaused = false
         mapOpen = false
         flightState = explorationState.flight
@@ -1789,6 +1865,7 @@ export function createRenderer(
         sandbox.resetCamera()
         openWorld.update(explorationState.flight.position, visualSimulationSeconds)
         clearInputs()
+        canvas.focus({ preventScroll: true })
       },
       selectMission: (missionId) => {
         const previousState = raceState
@@ -1869,9 +1946,18 @@ export function createRenderer(
       interact: performExplorationInteraction,
       toggleMap: toggleExplorationMap,
       selectDestination: (id) => {
+        airwayDestination = null
         destinationRegionId = id
         mapOpen = false
         syncExplorationPersistence()
+        canvas.focus({ preventScroll: true })
+      },
+      selectAirwayDestination: (id) => {
+        airwayDestination = id
+        destinationRegionId = null
+        mapOpen = false
+        syncExplorationPersistence()
+        canvas.focus({ preventScroll: true })
       },
       pause: () => {
         explorationPaused = !explorationPaused
@@ -1922,7 +2008,7 @@ export function createRenderer(
         landingPads = next.windmillRepaired ? [...baseLandingPads, ADVENTURE_GARDEN_PAD] : baseLandingPads
       }
       if (next.claimedRewardIds.length > previous.claimedRewardIds.length) {
-        adventureNotice = next.windmillRepaired ? '둥지 복구 완료 · 수호수 매듭을 받았어요' : '의뢰 완료 · 유대와 새 보상을 받았어요'
+        adventureNotice = next.windmillRepaired ? '풍차 수리 완료 · 목걸이 획득' : '목표 달성 · 보상 획득'
         gameAudio.playDiscovery()
       } else if (next.stage !== previous.stage) {
         adventureNotice = getAdventureObjective(next).label
@@ -1946,7 +2032,7 @@ export function createRenderer(
       adventureSenseUntil = visualSimulationSeconds + 8
       const next = useAdventureSense(adventureProgress, context)
       commitAdventure(next)
-      adventureNotice = next.ruinsRevealed ? '유적의 메아리를 찾았어요' : '바람의 흔적이 다음 위치를 가리켜요'
+      adventureNotice = next.ruinsRevealed ? '숨은 유적 발견' : '다음 위치가 표시됐습니다'
       adventureNoticeUntil = visualSimulationSeconds + 4
       canvas.focus({ preventScroll: true })
     }
@@ -2134,6 +2220,9 @@ export function createRenderer(
       gameAudio.setMusicActive(false)
       if (gameMode === 'explore') syncExplorationPersistence(false)
       onContextLost({
+        region,
+        regionalRun,
+        canReturnToFlight,
         raceState: prepareRaceForRecovery(raceState),
         flightState: createInitialFlightState({
           ...flightState,
@@ -2232,7 +2321,8 @@ export function createRenderer(
           touchInput.readExplorationActions(),
         )
         if (actions.pause) {
-          if (adventureDeviceOpen) adventureDeviceOpen = false
+          if (mapOpen) toggleExplorationMap()
+          else if (adventureDeviceOpen) adventureDeviceOpen = false
           else explorationPaused = !explorationPaused
           if (explorationPaused) clearInputs()
         }
@@ -2304,16 +2394,17 @@ export function createRenderer(
           const volcanicWindBeforeStep = sampleVolcanicThermalWind(
             previousExplorationPosition,
           )
+          const airwayWind = sampleAirwayWind(previousExplorationPosition)
           const windVelocity = {
             x:
               festivalWindBeforeStep.velocity.x +
-              volcanicWindBeforeStep.velocity.x,
+              volcanicWindBeforeStep.velocity.x + airwayWind.x,
             y:
               festivalWindBeforeStep.velocity.y +
-              volcanicWindBeforeStep.velocity.y,
+              volcanicWindBeforeStep.velocity.y + airwayWind.y,
             z:
               festivalWindBeforeStep.velocity.z +
-              volcanicWindBeforeStep.velocity.z,
+              volcanicWindBeforeStep.velocity.z + airwayWind.z,
           }
           explorationState = stepExplorationFlight(
             explorationState,
@@ -2331,7 +2422,7 @@ export function createRenderer(
             1.2,
             explorationColliders,
           )
-          explorationState = collision.state
+          explorationState = resolveGroundClearance(collision.state, previousExplorationPosition, 1.2, getExplorationSurfaceHeight)
           if (collision.obstacleId !== null) {
             const application = applyObstacleCollision(
               explorationCollisionState,
@@ -2379,6 +2470,42 @@ export function createRenderer(
             ) / Math.max(FESTIVAL_WIND_MAX_SPEED, VOLCANIC_THERMAL_MAX_SPEED),
           )
           flightState = explorationState.flight
+          if (movementBeforeStep === 'airborne' && explorationState.movement === 'airborne') {
+            for (const site of stepAirwaySites(previousExplorationPosition, flightState.position)) {
+              if (visualSimulationSeconds - (lastAirwayReaction.get(site.id) ?? -Infinity) < 2) continue
+              lastAirwayReaction.set(site.id, visualSimulationSeconds)
+              airways.react(site.id, visualSimulationSeconds)
+              airwayNotice = site.reaction
+              airwayNoticeUntil = visualSimulationSeconds + 4
+              if (site.kind === 'chimes') gameAudio.playWindChime(site.id === 'basalt-organ')
+              else if (site.kind === 'updraft') gameAudio.playWindEntry()
+              else gameAudio.playDiscovery()
+              if (!airwayVisits.includes(site.id)) {
+                airwayVisits = [...airwayVisits, site.id]
+                syncExplorationPersistence()
+              }
+            }
+            const nextRun = stepRegionalActivity(regionalRun, previousExplorationPosition, flightState.position, flightState.isBoosting)
+            if (nextRun && nextRun !== regionalRun) {
+              const activity = REGIONAL_ACTIVITIES[nextRun.id]
+              if (nextRun.stage === activity.points.length) {
+                if (!completedActivities.includes(nextRun.id)) {
+                  completedActivities = [...completedActivities, nextRun.id]
+                  syncExplorationPersistence()
+                }
+                airwayNotice = activity.result
+                airwayNoticeUntil = visualSimulationSeconds + 4
+                if (activity.id === 'volcanic') gameAudio.playCoolingSeal()
+                else if (activity.id === 'ruins') gameAudio.playWindChime(true)
+                else gameAudio.playDiscovery()
+              } else if (activity.id === 'ruins') gameAudio.playWindChime(false)
+              else if (activity.id === 'volcanic') gameAudio.playWindEntry()
+              else gameAudio.playGate(nextRun.stage)
+            }
+            regionalRun = nextRun
+          } else {
+            regionalRun = null
+          }
           if (
             movementBeforeStep === 'airborne' &&
             isCoinCollectionActive(
@@ -2519,6 +2646,10 @@ export function createRenderer(
           )
           const volcanicRaceStep =
             getActiveRaceCourse().id === 'volcanic-archipelago'
+          const surfaceContact = volcanicRaceStep ? null : openingSurfaceContact(previousPosition, flightState.position, region)
+          if (surfaceContact) {
+            flightState = { ...flightState, position: surfaceContact, isBoosting: false }
+          }
           const raceWindVelocity = volcanicRaceStep
             ? sampleVolcanicThermalWind(previousPosition).velocity
             : ZERO_ENVIRONMENT_VELOCITY
@@ -2533,12 +2664,14 @@ export function createRenderer(
             raceState = recordRaceBoostActivation(raceState)
           }
           let obstacleHit: ObstacleCollisionHit | null
-          if (volcanicRaceStep) {
+          const solidObstacles = volcanicRaceStep ? VOLCANIC_ARCHIPELAGO_COLLIDERS
+            : region === 'valley' ? null : regionObstacles[region]
+          if (solidObstacles) {
             const obstacleResolution = resolveEscapeAwareObstacleMovement(
               previousPosition,
               flightState.position,
               1.2,
-              VOLCANIC_ARCHIPELAGO_COLLIDERS,
+              solidObstacles,
             )
             obstacleHit = obstacleResolution.hit
             if (obstacleHit !== null) {
@@ -2608,6 +2741,7 @@ export function createRenderer(
               segment.start,
               segment.end,
               FIXED_STEP_SECONDS,
+              surfaceContact !== null,
             )
             outOfBoundsTracker = {
               outsideDurationSeconds: bounds.outsideDurationSeconds,
@@ -2686,6 +2820,10 @@ export function createRenderer(
         )
       }
       const loadedRegionIds = openWorld.getLoadedRegionIds()
+      airways.update(explorationState.flight.position, visualSimulationSeconds, gameMode === 'explore', renderQuality.tier)
+      quarters.update(explorationState.flight.position,
+        (reducedMotionQuery.matches || forceReducedMotion) ? 0 : visualSimulationSeconds,
+        gameMode === 'explore', renderQuality.tier, regionalRun)
       const currentRegion = getCurrentRegion(explorationState.flight.position)
       openWorldActivities.update(
         visualSimulationSeconds,
@@ -2845,6 +2983,8 @@ export function createRenderer(
         gateIndicatorViewport,
       )
       const raceHudView = {
+        region,
+        canReturnToFlight,
         phase: raceState.phase,
         countdownRemainingMs: raceState.run.countdownRemainingMs,
         elapsedMs: raceState.run.elapsedMs,
@@ -2890,7 +3030,14 @@ export function createRenderer(
       if (explorationHud !== null) {
         const journey = currentFestivalJourney()
         explorationHud.update({
-          regionName: currentRegion?.name ?? '군도 사이',
+          airway: {
+            position: explorationState.flight.position, headingRadians: explorationState.flight.headingRadians,
+            visitedIds: airwayVisits, destinationId: airwayDestination,
+            completedActivities,
+            activity: destinationRegionId ? null : getRegionalGuidance(explorationState.flight.position, airwayDestination, regionalRun),
+            notice: visualSimulationSeconds < airwayNoticeUntil ? airwayNotice : null,
+          },
+          regionName: currentRegion?.name ?? '바다',
           currentRegionId: currentRegion?.id ?? null,
           discoveredRegionIds,
           destinationRegionId,
@@ -2938,7 +3085,7 @@ export function createRenderer(
       const position = explorationState.flight.position
       const bearing = Math.atan2(objective.position.x - position.x, -(objective.position.z - position.z)) - explorationState.flight.headingRadians
       adventureHud.update({
-        visible: gameMode === 'explore', intro: adventureIntro,
+        visible: gameMode === 'explore' && (adventureIntro || adventureProgress.started), intro: adventureIntro,
         paused: explorationPaused || mapOpen, competitionActive: adventureCompetition,
         progress: adventureProgress, objective, distance: adventureDistance(),
         bearingRadians: Math.atan2(Math.sin(bearing), Math.cos(bearing)),
@@ -2964,7 +3111,9 @@ export function createRenderer(
         camera.updateMatrixWorld()
       }
       geometryLedger?.track(scene, hostFrames)
-      postProcessing.render()
+      // The distant skyline and signs are navigation cues during free flight.
+      if (gameMode === 'explore') renderer.render(scene, camera)
+      else postProcessing.render(volcanicRaceActive ? 0 : 1)
     })
 
     const placeQaExploration = (
@@ -3124,6 +3273,10 @@ export function createRenderer(
                 shadowRadius: cameraSnapshot.world.shadowRadius,
               },
               exploration: {
+                airway: { visitedIds: [...airwayVisits], destinationId: airwayDestination,
+                  regionalRun, completedActivities: [...completedActivities],
+                  notice: visualSimulationSeconds < airwayNoticeUntil ? airwayNotice : null,
+                  landmarks: airways.debugSnapshot() },
                 adventure: {
                   progress: cloneAdventureProgress(adventureProgress),
                   objective: getAdventureObjective(adventureProgress),
@@ -3434,6 +3587,8 @@ export function createRenderer(
           qaControl.remove()
         }
         sandbox.dispose()
+        airways.dispose()
+        quarters.dispose()
         openWorld.dispose()
         openWorldActivities.dispose()
         volcanicActivities.dispose()
@@ -3466,6 +3621,8 @@ export function createRenderer(
     pendingAdventureWorld?.dispose()
     pendingBoostGauge?.dispose()
     pendingOpenWorld?.dispose()
+    pendingAirways?.dispose()
+    pendingQuarters?.dispose()
     pendingOpenWorldActivities?.dispose()
     pendingVolcanicActivities?.dispose()
     pendingCoinCourseVisual?.dispose()

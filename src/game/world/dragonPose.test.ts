@@ -7,6 +7,50 @@ import {
 } from './dragonPose'
 
 describe('procedural dragon pose', () => {
+  it.each([-1, 1])('commits the torso to a turn and unwinds behind the shoulders (%i)', sign => {
+    const input = {
+      activeFlight: true, bankRadians: sign * Math.PI / 6, pitchRadians: 0,
+      isBoosting: false, collisionFeedbackSeconds: 0, animationSeconds: 3,
+    }
+    let pose = createDragonPoseState()
+    for (let i = 0; i < 12; i++) pose = stepDragonPose(pose, input, 1 / 60)
+    expect(sign * pose.shoulderBankRadians).toBeGreaterThan(.95)
+    expect(sign * pose.bodyBankRadians).toBeGreaterThan(.78)
+    expect(sign * pose.bodyBankRadians).toBeLessThan(sign * pose.shoulderBankRadians)
+    expect(sign * pose.headYawRadians).toBeGreaterThan(.07)
+    const released = stepDragonPose(pose, {...input, bankRadians: 0}, 1 / 60)
+    expect(released.shoulderBankRadians).toBe(0)
+    expect(sign * released.bodyBankRadians).toBeGreaterThan(.5)
+    const calm = stepDragonPose(pose, {...input, reducedMotion: true}, 1 / 60)
+    expect(Math.abs(calm.shoulderBankRadians)).toBeLessThan(.65)
+  })
+
+  it('alternates three strong working strokes with a sustained quiet glide', () => {
+    let state = createDragonPoseState()
+    let strokes = 0, peak = 0, quietMotion = 0, flex = 0, tailMotion = 0
+    for (let frame = 1; frame <= 324; frame++) {
+      const seconds = frame / 60
+      const next = stepDragonPose(state, {
+        bankRadians: 0, pitchRadians: 0, isBoosting: false, collisionFeedbackSeconds: 0,
+        activeFlight: true, animationSeconds: seconds,
+      }, 1 / 60)
+      if (didWingDownstrokeStart(state.wingFlapRadians, next.wingFlapRadians)) strokes++
+      peak = Math.max(peak, next.wingFlapRadians)
+      flex = Math.max(flex, Math.abs(next.flightArticulation?.wristFlex ?? 0))
+      if (seconds > 2.35 && seconds < 4.25) {
+        quietMotion = Math.max(quietMotion, Math.abs(next.wingFlapRadians + .075))
+        tailMotion = Math.max(tailMotion, Math.abs(next.tailYawRadians[4]))
+      }
+      state = next
+    }
+    expect(strokes).toBe(3)
+    expect(peak).toBeGreaterThan(.88)
+    expect(flex).toBeGreaterThan(.55)
+    expect(quietMotion).toBeGreaterThan(.025)
+    expect(quietMotion).toBeLessThan(.06)
+    expect(tailMotion).toBeGreaterThan(.02)
+  })
+
   it('lets the shoulders lead while body and tail follow progressively later', () => {
     const pose = stepDragonPose(
       createDragonPoseState(),

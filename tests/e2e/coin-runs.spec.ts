@@ -18,7 +18,7 @@ test('collects the current coin through real flight in every required viewport',
   page.on('pageerror', (error) => errors.push(error.message))
 
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(
       () =>
@@ -85,7 +85,7 @@ test('freezes the run under the map and persists all four regional bests', async
   await page.evaluate(() =>
     window.__DRAGON_RACE_TEST__?.qaCollectCoin('festival-hub', 0),
   )
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   const elapsedBeforeWait = await page.evaluate(
     () => window.__DRAGON_RACE_TEST__?.snapshot()?.exploration.coinRun.elapsedMs,
   )
@@ -95,7 +95,7 @@ test('freezes the run under the map and persists all four regional bests', async
       () => window.__DRAGON_RACE_TEST__?.snapshot()?.exploration.coinRun.elapsedMs,
     ),
   ).toBe(elapsedBeforeWait)
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
 
   for (const regionId of REGIONS) {
     for (let index = 0; index < 10; index += 1) {
@@ -160,13 +160,13 @@ test('freezes the run under the map and persists all four regional bests', async
   })
 
   await page.reload()
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   for (const regionName of [
     '축제 중심섬',
     '바람 협곡',
     '구름 유적지',
-    '태양의 심장 · 용암 군도',
+    '화산섬 탈출 · 용암 군도',
   ]) {
     await expect(
       page.getByRole('button', { name: new RegExp(`${regionName}.*최고`) }),
@@ -198,10 +198,10 @@ test('hides course coins whenever exploration collection is disabled', async ({
   await page.keyboard.press('Escape')
   await expect.poll(visibleCount).toBe(1)
 
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await expect.poll(visibleCount).toBe(0)
   await expect(coinGuide).toBeHidden()
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await expect.poll(visibleCount).toBe(1)
 
   const context = page.locator('[data-explore-context]')

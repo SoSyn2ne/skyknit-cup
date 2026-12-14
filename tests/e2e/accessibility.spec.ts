@@ -45,10 +45,10 @@ test.describe('accessible race focus', () => {
     await page.keyboard.press('Escape')
     await expect.poll(() => readPhase(page)).toBe('paused')
     const pauseDialog = page.getByRole('dialog', {
-      name: '바람길 일시정지',
+      name: '일시정지',
     })
     await expect(pauseDialog).toBeVisible()
-    await expect(page.getByRole('button', { name: '계속 날기' })).toBeFocused()
+    await expect(page.getByRole('button', { name: '계속하기' })).toBeFocused()
 
     await page.keyboard.press('Enter')
     await expect.poll(() => readPhase(page)).toBe('racing')
@@ -56,9 +56,11 @@ test.describe('accessible race focus', () => {
 
     await finishQaCourse(page)
     await expect.poll(() => readPhase(page)).toBe('finished')
-    const finishDialog = page.getByRole('dialog', { name: '하늘매듭 완주' })
+    const finishDialog = page.getByRole('dialog', { name: '완주' })
     await expect(finishDialog).toBeVisible()
-    await expect(page.getByRole('button', { name: '다시 달리기' })).toBeFocused()
+    await expect(finishDialog).toBeInViewport({ ratio: .99 })
+    await expect(finishDialog.getByRole('button', { name: '재도전' })).toBeInViewport({ ratio: .99 })
+    await expect(page.getByRole('button', { name: '재도전' })).toBeFocused()
 
     await page.keyboard.press('Enter')
     await expect.poll(() => readPhase(page)).toBe('countdown')
@@ -70,15 +72,15 @@ test.describe('accessible race focus', () => {
   }, testInfo) => {
     test.skip(!testInfo.project.name.startsWith('touch'))
 
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
     await expect.poll(() => readPhase(page), { timeout: 6_000 }).toBe('racing')
 
     await expect(
       page.getByRole('group', { name: '비행 방향 조이스틱' }),
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: '돌풍 부스트' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: '부스트' })).toHaveAttribute(
       'title',
-      '돌풍 부스트',
+      '부스트',
     )
     const pause = page.locator('[data-touch-role="pause"]')
     await expect(pause).toHaveAttribute('aria-label', '일시정지')

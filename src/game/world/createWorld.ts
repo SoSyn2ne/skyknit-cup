@@ -3,6 +3,14 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { SKYKNOT_COURSE, START_ANCHOR } from './course'
 import { WORLD_ISLANDS } from './worldLayout'
+import { createAirwayLandscape, updateAirwayTerrainDetail } from './airwayLandscape'
+import { createOpeningValleyTerrain, updateOpeningRiver } from './openingValleyTerrain'
+import { createOpeningValleyPlanting } from './openingValleyPlanting'
+import { createOpeningWaterfall } from './openingWaterfall'
+import { createValleyLight, openingSky } from './openingSky'
+import { atmosphere, fantasyLandscape } from './fantasyLandscape'
+import type { RaceRegion, FantasyRegion } from './raceRegion'
+import { AIRWAY_SITES } from './airwayAtlas'
 import type { RenderQualityBudget } from '../quality/qualityPolicy'
 
 export interface WorldPalette {
@@ -25,7 +33,7 @@ export interface WorldDebugSnapshot {
 }
 
 export interface WorldVisual {
-  update(simulationSeconds: number): void
+  update(simulationSeconds: number, exploring?: boolean, riverCourse?: boolean, reducedMotion?: boolean, region?: RaceRegion): void
   setQuality(quality: RenderQualityBudget): void
   debugSnapshot(): WorldDebugSnapshot
 }
@@ -34,6 +42,13 @@ const CLOUD_COUNT = 48
 const DECORATED_ISLAND_COUNT = 12
 const CLOUD_WISP_CAPACITY = 28
 const CLOUD_DECK_CAPACITY = 20
+
+const districtSkies = [
+  { region:'festival-hub', zenith:0x769fc7, haze:0xf4d6ac, fog:0xdac6ad, cloud:0xffe7be, density:.0015 },
+  { region:'cloud-ruins', zenith:0x6687a5, haze:0xc4dfe2, fog:0xadc8ca, cloud:0xe6eeec, density:.0021 },
+  { region:'volcanic-archipelago', zenith:0x6e6f89, haze:0xe1b394, fog:0xc5a196, cloud:0xe9c6ae, density:.0020 },
+].map(sky => ({...sky, sites:AIRWAY_SITES.filter(site => site.regionId === sky.region),
+  zenith:new THREE.Color(sky.zenith), haze:new THREE.Color(sky.haze), fog:new THREE.Color(sky.fog), cloud:new THREE.Color(sky.cloud)}))
 
 
 function createColorAttr(count: number, r: number, g: number, b: number): THREE.BufferAttribute {
@@ -55,6 +70,8 @@ function createSkyDome(palette: WorldPalette): THREE.Mesh {
       hazeColor: { value: new THREE.Color(palette.skyHaze) },
       cloudColor: { value: new THREE.Color(palette.cloud) },
       sunColor: { value: new THREE.Color(palette.wingGold) },
+      valley: { value: 0 },
+      kingdom: { value: 0 },
       sunDirection: {
         value: new THREE.Vector3(-0.34, 0.32, -0.88).normalize(),
       },
@@ -72,7 +89,10 @@ function createSkyDome(palette: WorldPalette): THREE.Mesh {
       uniform vec3 cloudColor;
       uniform vec3 sunColor;
       uniform vec3 sunDirection;
+      uniform float valley;
+      uniform float kingdom;
       varying vec3 vDirection;
+      ${openingSky}
       void main() {
         vec3 direction = normalize(vDirection);
         float sunFacing = max(dot(direction, sunDirection), 0.0);
@@ -85,6 +105,23 @@ function createSkyDome(palette: WorldPalette): THREE.Mesh {
         float warmScatter = pow(sunFacing, 12.0);
         color = mix(color, mix(cloudColor, sunColor, 0.5), warmScatter * 0.2);
         color += sunColor * (pow(sunFacing, 40.0) * 0.09 + pow(sunFacing, 520.0) * 0.3);
+        if (valley > 0.) {
+          color = mix(color, valleyPanorama(direction), valley);
+        }
+        if (kingdom > 0.) {
+          vec2 p = direction.xz / max(.14, direction.y + .16);
+          float cloud = brokenRock(p*2.2+vec2(0.,alpineNoise(p*3.)));
+          color = mix(hazeColor,zenithColor,smoothstep(.01,.48,direction.y));
+          color = mix(color,cloudColor,.7*smoothstep(.42,.73,cloud)*smoothstep(-.01,.09,direction.y));
+          float disc = length(direction-sunDirection);
+          color += vec3(1.,.66,.25)*(.55*exp(-8.*disc) + .65*exp(-26.*disc));
+          color = mix(color,vec3(1.,.97,.78),1.-smoothstep(.037,.04,disc));
+          if (kingdom == 2.) {
+            if (direction.y < 0.) color = mix(vec3(.60,.34,.32),color,smoothstep(-.002,0.,direction.y));
+            float h = direction.y - .38 - .08*sin(direction.x*8.) - .025*sin(direction.x*19.);
+            color += vec3(.04,.51,.37)*exp(-abs(h)*14.)*(.45+.55*alpineNoise(p*vec2(83.,2.)));
+          }
+        }
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }
@@ -875,6 +912,7 @@ export function createWorld(
   shadowCamera.updateProjectionMatrix()
   const sunOffset = new THREE.Vector3(-58, 82, 46)
   const rimOffset = new THREE.Vector3(52, 24, -64)
+  const fillOffset = rimOffset.clone()
   const sunDiskOffset = new THREE.Vector3(-180, 150, -440)
   const fogColor = new THREE.Color(palette.skyHaze).lerp(sunColor, 0.075)
   const fog = new THREE.FogExp2(fogColor, 0.00075)
@@ -926,7 +964,82 @@ export function createWorld(
     sunDisk,
   )
 
+  let landscape: THREE.Group | undefined
+  let exploring = false
+  let detailX = Infinity
+  let detailZ = Infinity
+  let tier = quality.tier
+  let raceFogDensity = fog.density
+  const sky = (skyDome.material as THREE.ShaderMaterial).uniforms
+  const raceZenith = (sky.zenithColor.value as THREE.Color).clone()
+  const valleySky = {
+    zenith: new THREE.Color(0x769dc1), haze: new THREE.Color(0xf3cdb2),
+    cloud: new THREE.Color(0xffe5c7), fog: new THREE.Color(0xbeb6ba),
+    fill: new THREE.Vector3(32, 61, 54), fillColor: new THREE.Color(0xffe0b7),
+    sun: new THREE.Color(0xffddaa), light: new THREE.Vector3(-36, 31, -91),
+  }
+  const skySun = (sky.sunDirection.value as THREE.Vector3).clone()
+  const keyOffset = sunOffset.clone()
+  const diskOffset = sunDiskOffset.clone()
+  const valleyDiskOffset = valleySky.light.clone().normalize().multiplyScalar(sunDiskOffset.length())
+  const raceHaze = new THREE.Color(palette.skyHaze), raceCloud = new THREE.Color(palette.cloud)
+  let opening: THREE.Group | undefined
+  const kingdoms = new Map<FantasyRegion, ReturnType<typeof fantasyLandscape>>()
+  let activeRegion: RaceRegion = 'valley'
+  let valleyTerrain: THREE.Group | undefined
+  let woodlands: ReturnType<typeof createOpeningValleyPlanting> | undefined
+  let cascade: ReturnType<typeof createOpeningWaterfall> | undefined
+  let lastValleyWeight = -1
+  let lastSkyX = Infinity
+  let lastSkyZ = Infinity
+  // Blend through the estuary between settlements. Each horizon stays stable while the dragon circles.
+  function updateDistrictSky(x:number, z:number) {
+    if (Math.hypot(lastSkyX-x,lastSkyZ-z)<3) return
+    lastSkyX = x
+    lastSkyZ = z
+    sky.zenithColor.value.setHex(0x718fb3)
+    sky.hazeColor.value.setHex(0xd3b7ad)
+    sky.cloudColor.value.setHex(0xe3d1be)
+    fog.color.setHex(0xc1adb1)
+    fog.density = .00175
+    for (const district of districtSkies) {
+      let distance = Infinity
+      for (const {position} of district.sites) distance = Math.min(distance,Math.hypot(position.x-x,position.z-z))
+      const weight = 1-THREE.MathUtils.smoothstep(distance,74,195)
+      if (weight <= 0) continue
+      sky.zenithColor.value.lerp(district.zenith,weight)
+      sky.hazeColor.value.lerp(district.haze,weight)
+      sky.cloudColor.value.lerp(district.cloud,weight)
+      fog.color.lerp(district.fog,weight)
+      fog.density = THREE.MathUtils.lerp(fog.density,district.density,weight)
+    }
+  }
+  function showEstuary(visible: boolean): void {
+    if (visible === exploring) return
+    exploring = visible
+    lastSkyX = Infinity
+    if (!landscape && visible) {
+      landscape = createAirwayLandscape()
+      scene.add(landscape)
+    }
+    if (landscape) landscape.visible = visible
+    islands.visible = !visible
+    islandDecorations.visible = !visible
+    cloudDeck.visible = !visible
+    clouds.visible = !visible
+    sky.zenithColor.value.set(visible ? '#718fb3' : raceZenith)
+    sky.hazeColor.value.set(visible ? '#d3b7ad' : palette.skyHaze)
+    sky.cloudColor.value.set(visible ? '#e3d1be' : palette.cloud)
+    fog.color.set(visible ? '#c1adb1' : fogColor)
+    fog.density = visible ? .00175 : raceFogDensity
+    sun.intensity = visible ? 2.7 : 4.15
+    hemisphere.intensity = visible ? 1.12 : 1.32
+  }
   const applyQuality = (nextQuality: RenderQualityBudget): void => {
+    lastValleyWeight = -1
+    lastSkyX = Infinity
+    if (tier !== nextQuality.tier) detailX = Infinity
+    tier = nextQuality.tier
     clouds.count = Math.min(nextQuality.cloudCount, CLOUD_COUNT)
     cloudWisps.count = Math.min(
       nextQuality.cloudWispCount,
@@ -947,12 +1060,98 @@ export function createWorld(
       sun.shadow.map.dispose()
       sun.shadow.map = null
     }
-    fog.density = nextQuality.tier === 'high' ? 0.00075 : 0.00065
+    raceFogDensity = nextQuality.tier === 'high' ? 0.00075 : 0.00065
+    fog.density = exploring ? .00175 : raceFogDensity
+    lastValleyWeight = -1
   }
   applyQuality(quality)
 
   return {
-    update: (simulationSeconds) => {
+    update: (simulationSeconds, inExploration = false, riverCourse = false, reducedMotion = false, region = 'valley') => {
+      const valley = riverCourse && !inExploration
+      const next = valley ? region : 'valley'
+      if (activeRegion !== next) {
+        if (activeRegion !== 'valley') kingdoms.get(activeRegion)!.root.visible = false
+        activeRegion = next
+        lastValleyWeight = -1
+        if (next !== 'valley') {
+          if (!kingdoms.has(next)) {
+            const district = fantasyLandscape(next)
+            kingdoms.set(next, district)
+            scene.add(district.root)
+          }
+          kingdoms.get(next)!.root.visible = true
+        }
+      }
+      const alpine = valley && next === 'valley'
+      if (next !== 'valley') kingdoms.get(next)!.update(reducedMotion ? 0 : simulationSeconds, tier)
+      const previousExploring = exploring
+      showEstuary(inExploration)
+      if (alpine && !opening) {
+        opening = new THREE.Group()
+        opening.name = 'OpeningRiverValley'
+        cascade = createOpeningWaterfall()
+        valleyTerrain = createOpeningValleyTerrain()
+        woodlands = createOpeningValleyPlanting()
+        opening.add(valleyTerrain, woodlands.root, cascade.root, createValleyLight())
+        scene.add(opening)
+      }
+      if (opening) opening.visible = alpine
+      if (alpine && valleyTerrain) {
+        updateOpeningRiver(valleyTerrain, simulationSeconds, reducedMotion)
+        woodlands?.update(camera.position, tier)
+        cascade?.update(simulationSeconds, reducedMotion)
+      }
+      const weight = valley ? 1 : 0
+      if (weight !== lastValleyWeight || previousExploring !== inExploration) {
+        lastValleyWeight = weight
+        islands.visible = islandDecorations.visible = !valley && !inExploration
+        // Keep a continuous alpine horizon after the falls. The lake and the
+        // actual distant ridges replace the old rising carpet of cloud meshes.
+        sky.valley.value = alpine ? 1 : 0
+        sky.kingdom.value = next === 'valley' ? 0 : next === 'fjord' ? 2 : 1
+        hemisphere.color.set(palette.skyHaze)
+        sunDisk.visible = !valley
+        clouds.visible = cloudDeck.visible = !inExploration && !valley
+        cloudWisps.visible = !valley
+        keyOffset.lerpVectors(sunOffset, valleySky.light, weight)
+        fillOffset.lerpVectors(rimOffset, valleySky.fill, weight)
+        rim.color.lerpColors(rimColor, valleySky.fillColor, weight)
+        rim.intensity = THREE.MathUtils.lerp(.96, 1.7, weight)
+        diskOffset.lerpVectors(sunDiskOffset, valleyDiskOffset, weight)
+        sky.sunDirection.value.copy(weight === 0 ? skySun : diskOffset).normalize()
+        sun.color.lerpColors(sunColor, valleySky.sun, weight)
+        if (!inExploration) {
+          sky.zenithColor.value.lerpColors(raceZenith, valleySky.zenith, weight)
+          sky.hazeColor.value.lerpColors(raceHaze, valleySky.haze, weight)
+          sky.cloudColor.value.lerpColors(raceCloud, valleySky.cloud, weight)
+          fog.color.lerpColors(fogColor, valleySky.fog, weight)
+          fog.density = valley ? .0021 : raceFogDensity
+          sun.intensity = THREE.MathUtils.lerp(4.15, 2.35, weight)
+          hemisphere.intensity = THREE.MathUtils.lerp(1.32, 1.57, weight)
+          if (next !== 'valley') {
+            const mood = atmosphere[next]
+            sky.zenithColor.value.setHex(mood.sky)
+            sky.hazeColor.value.setHex(mood.horizon)
+            sky.cloudColor.value.setHex(mood.fill)
+            sky.sunDirection.value.set(-.26,next === 'fjord' ? .19 : .38,-1).normalize()
+            fog.color.setHex(mood.mist)
+            fog.density = mood.density
+            keyOffset.set(-65,54,33)
+            sun.color.setHex(mood.light)
+            sun.intensity = mood.sun
+            hemisphere.color.setHex(mood.fill)
+            hemisphere.intensity = 1.55
+            rim.intensity = .52
+          }
+        }
+      }
+      if (inExploration) updateDistrictSky(camera.position.x,camera.position.z)
+      if (inExploration && landscape && Math.hypot(detailX-camera.position.x,detailZ-camera.position.z) > 32) {
+        detailX = camera.position.x
+        detailZ = camera.position.z
+        updateAirwayTerrainDetail(landscape, detailX, detailZ, tier)
+      }
       skyDome.position.copy(camera.position)
       clouds.rotation.y = Math.sin(simulationSeconds * 0.025) * 0.012
       cloudWisps.rotation.y = Math.sin(simulationSeconds * 0.018) * -0.008
@@ -960,9 +1159,9 @@ export function createWorld(
       const focusX = Math.round(camera.position.x / 4) * 4
       const focusZ = Math.round(camera.position.z / 4) * 4
       sunTarget.position.set(focusX, camera.position.y - 1.5, focusZ - 12)
-      sun.position.copy(sunTarget.position).add(sunOffset)
-      rim.position.copy(sunTarget.position).add(rimOffset)
-      sunDisk.position.copy(camera.position).add(sunDiskOffset)
+      sun.position.copy(sunTarget.position).add(keyOffset)
+      rim.position.copy(sunTarget.position).add(fillOffset)
+      sunDisk.position.copy(camera.position).add(diskOffset)
       sunDisk.quaternion.copy(camera.quaternion)
     },
     setQuality: (nextQuality) => {

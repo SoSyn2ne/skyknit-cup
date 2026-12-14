@@ -287,7 +287,7 @@ async function validateStoredCompetition(
 }
 
 async function enterFestivalHub(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await page.evaluate(() =>
     window.__DRAGON_RACE_TEST__?.qaExploreRegion('festival-hub'),
   )
@@ -339,7 +339,7 @@ async function completeRaceAndMissionRetryPair(page: Page): Promise<void> {
     .toBe('racing')
   await finishActiveRace(page)
 
-  await page.getByRole('button', { name: '다시 달리기' }).click()
+  await page.getByRole('button', { name: '재도전' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.camera.ghostVisible, {
       timeout: 5_000,
@@ -352,7 +352,7 @@ async function completeRaceAndMissionRetryPair(page: Page): Promise<void> {
     .toBe('racing')
   await finishActiveRace(page)
 
-  await page.getByRole('button', { name: '미션 선택' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('ready')

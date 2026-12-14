@@ -51,7 +51,7 @@ test('has no console, rejection, or network failures during flight', async ({
     'renderer-ready',
   )
   if (testInfo.project.name.startsWith('touch')) {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }

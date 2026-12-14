@@ -43,17 +43,17 @@ export function createTouchControls(
   boost.className = 'touch-controls__boost'
   boost.dataset.touchControl = 'true'
   boost.dataset.touchRole = 'boost'
-  boost.setAttribute('aria-label', '돌풍 부스트')
-  boost.title = '돌풍 부스트'
-  boost.textContent = '돌풍'
+  boost.setAttribute('aria-label', '부스트')
+  boost.title = '부스트'
+  boost.textContent = '부스트'
 
   const brake = document.createElement('button')
   brake.type = 'button'
   brake.className = 'touch-controls__brake'
   brake.dataset.touchControl = 'true'
   brake.dataset.touchRole = 'brake'
-  brake.setAttribute('aria-label', '감속 및 호버')
-  brake.title = '감속 및 호버'
+  brake.setAttribute('aria-label', '감속')
+  brake.title = '감속'
   brake.textContent = '감속'
 
   const pause = document.createElement('button')

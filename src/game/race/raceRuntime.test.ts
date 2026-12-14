@@ -11,6 +11,13 @@ const segmentStart = { x: 0, y: 8, z: 0 }
 const segmentEnd = { x: 0, y: 8, z: -100 }
 
 describe('automatic out-of-bounds tracking', () => {
+  it('gives a grounded flyer the normal warning and time to climb clear', () => {
+    const skim = {x:0, y:-3.8, z:-40}
+    const warned = stepOutOfBounds({outsideDurationSeconds:0}, skim, segmentStart, segmentEnd, .4, true)
+    expect(warned).toEqual({outsideDurationSeconds:.4, shouldRespawn:false})
+    expect(stepOutOfBounds(warned, skim, segmentStart, segmentEnd, .02, false).outsideDurationSeconds).toBe(0)
+    expect(stepOutOfBounds(warned, skim, segmentStart, segmentEnd, 1.1, true).shouldRespawn).toBe(true)
+  })
   it('respawns only after low altitude persists for 1.5 seconds', () => {
     const almost = stepOutOfBounds(
       { outsideDurationSeconds: 0 },

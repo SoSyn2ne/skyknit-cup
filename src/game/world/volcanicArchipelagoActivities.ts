@@ -58,14 +58,14 @@ export const VOLCANIC_ARCHIPELAGO_LANDMARKS: readonly VolcanicArchipelagoLandmar
   [
     {
       id: 'emberwatch-landing',
-      name: '잿불감시 착륙장',
+      name: '전망대 착륙장',
       position: { x: -240, y: 26, z: -748 },
       discoveryRadius: 22,
       secret: false,
     },
     {
       id: 'obsidian-causeway',
-      name: '흑요석 잔교',
+      name: '검은 바위 선착장',
       position: { x: -255, y: 42, z: -824 },
       discoveryRadius: 18,
       secret: false,
@@ -79,21 +79,21 @@ export const VOLCANIC_ARCHIPELAGO_LANDMARKS: readonly VolcanicArchipelagoLandmar
     },
     {
       id: 'sunheart-caldera',
-      name: '태양심 분화구',
+      name: '분화구',
       position: { x: -240, y: 53, z: -824 },
       discoveryRadius: 26,
       secret: false,
     },
     {
       id: 'eruption-escape-arch',
-      name: '분화 탈출 아치',
+      name: '탈출구',
       position: { x: -240, y: 53, z: -902 },
       discoveryRadius: 16,
       secret: false,
     },
     {
       id: 'hidden-magma-tube',
-      name: '숨은 용암관',
+      name: '용암 동굴',
       position: { x: -250, y: 30, z: -824 },
       discoveryRadius: 12,
       secret: true,
@@ -111,14 +111,14 @@ export const VOLCANIC_ARCHIPELAGO_THERMAL_ZONES: readonly VolcanicThermalZone[] 
     },
     {
       id: 'bridge-draft',
-      name: '잔교 상승류',
+      name: '선착장 상승기류',
       center: { x: -296, y: 48, z: -815 },
       radius: 14,
       velocity: { x: -1, y: 10, z: -3 },
     },
     {
       id: 'ruins-vent',
-      name: '유적 열기공',
+      name: '유적 온천',
       center: { x: -236, y: 54, z: -869 },
       radius: 13,
       velocity: { x: 2, y: 9, z: -1 },

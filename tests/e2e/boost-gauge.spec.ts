@@ -38,11 +38,11 @@ test('shows live Space or touch boost energy without covering controls', async (
   )
 
   const gauge = page.locator('[data-boost-gauge="true"]')
-  const meter = page.getByRole('meter', { name: '돌풍 에너지' })
+  const meter = page.getByRole('meter', { name: '부스트 에너지' })
   await expect(gauge).toBeHidden()
 
   if (touch) {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }
@@ -57,7 +57,7 @@ test('shows live Space or touch boost energy without covering controls', async (
   await expect(meter).toHaveAttribute('aria-valuemax', '100')
   await expect(meter).toHaveAttribute('aria-valuenow', '100')
   await expect(gauge.locator('[data-boost-hint="true"]')).toHaveText(
-    touch ? '터치 돌풍' : 'Space / Shift',
+    touch ? '부스트' : 'Space / Shift',
   )
 
   await expect
@@ -144,13 +144,13 @@ test('keeps the gauge connected in exploration and hides it behind the map', asy
     'renderer-ready',
   )
 
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.gameMode)
     .toBe('explore')
 
   const gauge = page.locator('[data-boost-gauge="true"]')
-  const meter = page.getByRole('meter', { name: '돌풍 에너지' })
+  const meter = page.getByRole('meter', { name: '부스트 에너지' })
   await expect(gauge).toBeVisible()
 
   await page.keyboard.down('Space')

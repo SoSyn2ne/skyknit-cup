@@ -458,7 +458,7 @@ async function measure(
     .toBe('glb')
 
   if (mode === 'explore') {
-    await page.getByRole('button', { name: '하늘 탐험' }).click()
+    await page.getByRole('button', { name: '자유 비행' }).click()
     await page.evaluate(
       (regionId) => window.__DRAGON_RACE_TEST__?.qaExploreRegion(regionId),
       explorationRegionId,
@@ -484,7 +484,7 @@ async function measure(
       .toBe(missionId)
     await page.locator('[data-mission-start="true"]').click()
   } else if (touch) {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }

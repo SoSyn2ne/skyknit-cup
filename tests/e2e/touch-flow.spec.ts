@@ -29,7 +29,7 @@ async function readSnapshot(
 async function startTouchRace(page: Page): Promise<void> {
   const joystick = page.locator('[data-touch-role="joystick"]')
   await expect(joystick).toBeHidden()
-  await page.getByRole('button', { name: '비행 시작' }).tap()
+  await page.getByRole('button', { name: '레이스 시작' }).tap()
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase, {
       timeout: 100,
@@ -149,7 +149,7 @@ test.describe('touch flight flow', () => {
       path: `artifacts/browser-qa/m4/${testInfo.project.name}-paused.png`,
     })
 
-    const resume = page.getByRole('button', { name: '계속 날기' })
+    const resume = page.getByRole('button', { name: '계속하기' })
     await expect(resume).toBeVisible()
     await resume.tap()
     await expect
@@ -255,7 +255,7 @@ test.describe('touch flight flow', () => {
       .poll(async () => (await readSnapshot(page))?.race.phase)
       .toBe('finished')
     await expect(joystick).toBeHidden()
-    const retry = page.getByRole('button', { name: '다시 달리기' })
+    const retry = page.getByRole('button', { name: '재도전' })
     await expect(retry).toBeVisible()
     await page.screenshot({
       path: `artifacts/browser-qa/m4/${testInfo.project.name}-finished.png`,

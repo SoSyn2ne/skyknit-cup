@@ -60,27 +60,27 @@ export const CHARACTER_CATALOG: readonly CharacterDefinition[] =
   freezeCatalog([
     {
       id: 'sunrise-dragon',
-      label: '해뜰녘 드래곤',
+      label: '드래곤',
       description:
-        '첫 하늘매듭의 길을 기억하고 잠든 바람 관문을 깨우는 새벽의 수호자',
+        '두 뿔과 긴 꼬리, 넓은 날개가 특징입니다.',
       modelPath: 'assets/models/characters/skyknit-dragon.glb',
       motionProfile: 'dragon',
       bodyTintStrength: 1,
     },
     {
       id: 'ember-phoenix',
-      label: '잿불 봉황',
+      label: '봉황',
       description:
-        '구름 유적의 잿불에서 되살아나 흩어진 햇실 조각에 온기를 되돌리는 수호자',
+        '날갯짓에 맞춰 긴 꼬리깃이 움직입니다.',
       modelPath: 'assets/models/characters/skyknit-phoenix.glb',
       motionProfile: 'avian',
       bodyTintStrength: 0.55,
     },
     {
       id: 'storm-white-tiger',
-      label: '폭풍 백호',
+      label: '백호',
       description:
-        '큰 깃털 날개로 바람 협곡의 폭풍을 가르며 끊어진 매듭을 단단히 조이는 수호자',
+        '흰 털에 줄무늬가 있고 등에 깃털 날개가 달려 있습니다.',
       modelPath: 'assets/models/characters/skyknit-white-tiger.glb',
       motionProfile: 'feline',
       bodyTintStrength: 0.18,
@@ -91,21 +91,21 @@ export const CHARACTER_PALETTES: readonly CharacterPaletteDefinition[] =
   freezeCatalog([
     {
       id: 'sunrise',
-      label: '해뜰녘',
+      label: '주홍색',
       body: '#d94a32',
       membrane: '#f2b94b',
       glow: '#45d8c4',
     },
     {
       id: 'storm',
-      label: '폭풍',
+      label: '청회색',
       body: '#34495e',
       membrane: '#7892a8',
       glow: '#8ee9ff',
     },
     {
       id: 'moonlight',
-      label: '달빛',
+      label: '보라색',
       body: '#554f8d',
       membrane: '#b18bd9',
       glow: '#e5ddff',
@@ -122,13 +122,13 @@ export const CHARACTER_ACCESSORIES: readonly CharacterAccessoryDefinition[] =
     },
     {
       id: 'wind-goggles',
-      label: '바람 고글',
+      label: '비행 고글',
       modelPath: 'assets/models/characters/wind-goggles.glb',
       anchor: 'head',
     },
     {
       id: 'festival-ribbon',
-      label: '축제 리본',
+      label: '꼬리 리본',
       modelPath: 'assets/models/characters/festival-ribbon.glb',
       anchor: 'tail',
     },

@@ -79,9 +79,10 @@ export function stepOutOfBounds(
   segmentStart: Vec3Like,
   segmentEnd: Vec3Like,
   dt: number,
+  touchingSurface = false,
 ): OutOfBoundsResult {
   const outside =
-    position.y < MINIMUM_ALTITUDE ||
+    touchingSurface || position.y < MINIMUM_ALTITUDE ||
     distanceToSegmentSquared(position, segmentStart, segmentEnd) >
       MAXIMUM_SEGMENT_DISTANCE * MAXIMUM_SEGMENT_DISTANCE
 

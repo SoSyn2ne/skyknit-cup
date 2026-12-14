@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#19393e" />
+    <link rel="icon" href="data:," />
+    <title>구름 협곡 · 하늘섬 드래곤</title>
+  </head>
+  <body>
+    <main>
+      <canvas role="img" aria-label="드래곤을 따라 구름 협곡을 통과하는 비행 장면" aria-busy="true"></canvas>
+      <h1>구름 협곡</h1>
+      <nav class="canyon-entries" aria-label="게임 시작">
+        <a class="village-entry" href="/?mode=explore&amp;launch=windmill-village">마을에서 이륙 <span aria-hidden="true">↗</span></a>
+        <a class="race-entry" href="/?mode=race">드래곤 레이스 <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button id="canyon-lookout" type="button" title="풍차 선착장 둘러보기" aria-label="풍차 선착장 둘러보기" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 20V5.4L11 3.7l7.6 2-1.2 6.4-6.3-1.6-5.6 1.7"/></svg>
+        <span>풍차 선착장</span>
+      </button>
+      <nav class="lookout-actions" aria-label="협곡 시점" hidden>
+        <button id="canyon-back" type="button"><span aria-hidden="true">←</span> 비행으로 돌아가기</button>
+        <button id="canyon-view" type="button">마을 전경</button>
+      </nav>
+      <div class="canyon-status" role="status" aria-live="polite">
+        <span>협곡을 불러오는 중…</span>
+        <button type="button" id="canyon-retry" hidden>다시 불러오기</button>
+      </div>
+      <div class="canyon-player" aria-label="비행 재생" role="group">
+        <button id="canyon-toggle" type="button" aria-label="재생" title="재생" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>
+        </button>
+        <input id="canyon-time" type="range" min="0" max="10" step="0.01" value="0" aria-label="비행 재생 위치" disabled />
+        <span id="canyon-clock" aria-hidden="true">0:00 / 0:10</span>
+      </div>
+    </main>
+    <script type="module" src="/src/canyonPreview.ts"></script>
+  </body>
+</html>

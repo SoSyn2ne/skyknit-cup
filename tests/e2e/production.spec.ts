@@ -118,7 +118,7 @@ test('ships a clean production race in every required viewport', async ({
     })),
   ).toEqual({ testHook: false, debugMirror: false })
 
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect(page.locator('[data-explore-music-volume="true"]')).toBeVisible()
   await expect.poll(() => loadedAudio.length).toBeGreaterThan(0)
   expect(
@@ -130,7 +130,7 @@ test('ships a clean production race in every required viewport', async ({
     ),
   ).toBe(true)
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: '미션 선택으로' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
   await expect(page.locator('[data-mission-select="true"]')).toBeVisible()
 
   const first = await sampleCanvas(page)
@@ -140,7 +140,7 @@ test('ships a clean production race in every required viewport', async ({
   )
 
   if (testInfo.project.name.startsWith('touch')) {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }
@@ -169,6 +169,36 @@ test('ships a clean production race in every required viewport', async ({
   expect(errors).toEqual([])
   expect(warnings).toEqual([])
   expect(failedRequests).toEqual([])
+})
+
+test('launches the village airway from the normal home screen in production', async ({ page }, testInfo) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.goto('/')
+  const village = page.getByRole('link', { name: '풍차 마을에서 이륙' })
+  await expect(village).toBeInViewport()
+  const model = page.waitForResponse(response =>
+    /\/world\/windmill-village-(high|low)\.glb\.gz$/.test(response.url()) && response.ok())
+  const touch = testInfo.project.name.startsWith('touch')
+  if (touch) await village.tap()
+  else { await village.focus(); await page.keyboard.press('Enter') }
+  await model
+  const takeoff = page.getByRole('button', {name: '이륙', exact: true})
+  await expect(takeoff).toBeVisible()
+  await expect(page.locator('canvas.game-canvas')).toBeInViewport()
+  expect(await page.evaluate(() => '__DRAGON_RACE_TEST__' in window)).toBe(false)
+  const first = await sampleCanvas(page)
+  expect((first?.maximumLuma ?? 0) - (first?.minimumLuma ?? 255)).toBeGreaterThan(40)
+  if (touch) await takeoff.tap()
+  else { await page.locator('canvas.game-canvas').focus(); await page.keyboard.press('KeyE') }
+  await expect(takeoff).toBeHidden()
+  await page.waitForTimeout(1000)
+  const second = await sampleCanvas(page)
+  expect(second).not.toBeNull()
+  expect(second?.hash).not.toBe(first?.hash)
+  await page.screenshot({path: `artifacts/browser-qa/airway-world/flight-${testInfo.project.name}.png`})
+  expect(errors).toEqual([])
 })
 
 test('ships the default M46 adventure without QA hooks in every required viewport', async ({ page }, testInfo) => {
@@ -218,7 +248,7 @@ test('ships the default M46 adventure without QA hooks in every required viewpor
   await expect(interact).toBeInViewport()
   if (testInfo.project.name.startsWith('touch')) await interact.tap()
   else { await page.locator('canvas.game-canvas').focus(); await page.keyboard.press('KeyE') }
-  await expect(page.locator('[data-adventure-objective]')).toHaveText('절벽 선반의 바람새 구조하기')
+  await expect(page.locator('[data-adventure-objective]')).toHaveText('절벽에서 새 구하기')
 
   const first = await sampleCanvas(page)
   await page.waitForTimeout(1100)

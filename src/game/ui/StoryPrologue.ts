@@ -25,25 +25,25 @@ export function createStoryPrologue(
   dialog.className = 'story-prologue__dialog'
   dialog.setAttribute('role', 'dialog')
   dialog.setAttribute('aria-modal', 'true')
-  dialog.setAttribute('aria-label', '첫 하늘매듭 서막')
+  dialog.setAttribute('aria-label', '프롤로그')
   dialog.setAttribute('aria-describedby', `${idPrefix}-story`)
 
   const eyebrow = document.createElement('p')
   eyebrow.className = 'story-prologue__eyebrow'
-  eyebrow.textContent = '하늘매듭 세계 이야기'
+  eyebrow.textContent = '프롤로그'
 
   const title = document.createElement('h2')
   title.id = `${idPrefix}-title`
-  title.textContent = '서막 · 끊어진 첫 매듭'
+  title.textContent = '폭포 협곡의 아침'
 
   const story = document.createElement('div')
   story.id = `${idPrefix}-story`
   story.className = 'story-prologue__story'
 
   for (const copy of [
-    '태초의 첫 하늘매듭은 세 군도의 바람길을 묶어 매일 새벽을 불러왔다. 잿빛 폭풍이 그 매듭을 찢던 날, 햇실은 하늘동전처럼 빛나는 조각으로 흩어지고 관문은 잠들었다.',
-    '해뜰녘 드래곤, 잿불 봉황, 폭풍 백호는 마지막 세 가닥의 햇실을 나누어 지킨다. 한 수호수가 되어 조각을 모으고 관문을 차례로 깨워, 끊어진 길을 다시 묶어라.',
-    '하늘에 비치는 반투명한 비행자는 적이 아니다. 먼저 날아간 수호수가 햇실에 남긴 ‘비행의 메아리’다. 그 기록을 넘어 황금 하늘매듭을 완성하면 군도에 새벽이 돌아온다.',
+    '밤새 내린 비가 그치자 강 위에 옅은 안개가 깔렸다. 멀리서 폭포 소리가 들린다.',
+    '매년 이맘때면 드래곤과 봉황, 백호가 강가에 모인다. 낙엽이 흩날리는 굽이가 첫 체크포인트다.',
+    '두 번째 비행부터는 낯익은 그림자가 나란히 난다. 이 협곡에서 내 최고 기록을 세운 날의 나다.',
   ]) {
     const paragraph = document.createElement('p')
     paragraph.textContent = copy
@@ -59,12 +59,12 @@ export function createStoryPrologue(
 
   const volcanicTitle = document.createElement('h3')
   volcanicTitle.id = `${idPrefix}-volcanic-title`
-  volcanicTitle.textContent = '제2장 · 태양의 심장 — 용암 군도'
+  volcanicTitle.textContent = '화산섬'
   volcanicChapter.append(volcanicTitle)
 
   for (const copy of [
-    '황금 하늘매듭을 완성한 뒤, 용암 군도의 태양의 심장이 깨어났다. 세 냉각 봉인을 차례로 깨우고 분화가 덮치기 전에 하늘길로 탈출하라.',
-    '잿불 봉황은 화산의 열기에 온기로 빛나고 폭풍 백호의 깃 가장자리는 청록빛으로 반응한다. 모습은 달라도 두 수호수와 해뜰녘 드래곤의 비행 성능은 모두 같다.',
+    '협곡 너머 화산섬에서는 검은 연기가 피어오른다. 멀리서도 뜨거운 바람이 느껴진다.',
+    '분화가 시작되기 전에 섬을 빠져나가려면 세 곳의 냉각 장치를 차례로 작동시켜야 한다.',
   ]) {
     const paragraph = document.createElement('p')
     paragraph.textContent = copy
@@ -75,7 +75,7 @@ export function createStoryPrologue(
 
   const closeButton = document.createElement('button')
   closeButton.type = 'button'
-  closeButton.textContent = '비행으로 돌아가기'
+  closeButton.textContent = '닫기'
 
   dialog.append(eyebrow, title, story, closeButton)
   root.append(dialog)

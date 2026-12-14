@@ -64,28 +64,28 @@ export interface FestivalJourney {
 export const FESTIVAL_HUB_LANDMARKS: readonly FestivalHubLandmark[] = [
   {
     id: 'dawnwing-airfield',
-    name: '새벽날개 비행장',
+    name: '해안 비행장',
     position: { x: 0, y: 8, z: -40 },
     discoveryRadius: 28,
     secret: false,
   },
   {
     id: 'sunweave-spire',
-    name: '햇실 첨탑',
+    name: '시계탑',
     position: { x: -24, y: 24, z: -72 },
     discoveryRadius: 16,
     secret: false,
   },
   {
     id: 'crown-race-arch',
-    name: '왕관 레이스 아치',
+    name: '축제섬 출발점',
     position: { x: 34, y: 20, z: -50 },
     discoveryRadius: 14,
     secret: false,
   },
   {
     id: 'wind-loom',
-    name: '바람 직조기',
+    name: '직조 공방',
     position: { x: 16, y: 24, z: -22 },
     discoveryRadius: 14,
     secret: false,

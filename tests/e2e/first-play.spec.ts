@@ -441,7 +441,7 @@ test('M44 automated real input clears all 6 real gates and retries', async ({
       ).toBe(false)
     }
 
-    const retryButton = page.getByRole('button', { name: '다시 달리기' })
+    const retryButton = page.getByRole('button', { name: '재도전' })
     await expect(retryButton).toBeVisible()
     await page.screenshot({
       path: join(
@@ -609,7 +609,7 @@ test('M44 out-of-bounds recovery probe keeps timer and gate progress through aut
     )
     const offCourseTrackerText = await waitForMissionTrackerText(
       page,
-      (text) => text.includes('코스 이탈'),
+      (text) => text.includes('코스를 벗어났습니다'),
       3_000,
       'off-course mission tracker text',
     )
@@ -637,7 +637,7 @@ test('M44 out-of-bounds recovery probe keeps timer and gate progress through aut
     )
     const afterTrackerText = await waitForMissionTrackerText(
       page,
-      (text) => text.includes('관문 복귀 · 기록 계속'),
+      (text) => text.includes('체크포인트로 복귀했습니다'),
       3_000,
       'respawn mission tracker text',
     )
@@ -658,8 +658,8 @@ test('M44 out-of-bounds recovery probe keeps timer and gate progress through aut
       before.race.mission.attempt.nextCheckpointIndex,
     )
     expect(after.race.elapsedMs).toBeGreaterThan(before.race.elapsedMs)
-    expect(telemetry.offCourse.trackerText).toContain('코스 이탈')
-    expect(telemetry.after.trackerText).toContain('관문 복귀 · 기록 계속')
+    expect(telemetry.offCourse.trackerText).toContain('코스를 벗어났습니다')
+    expect(telemetry.after.trackerText).toContain('체크포인트로 복귀했습니다')
     await page.screenshot({
       path: join(
         ARTIFACT_DIR,
@@ -797,7 +797,7 @@ test('M44 festival-spire collision probe keeps progress/time and returns to norm
     )
     const collisionTrackerText = await waitForMissionTrackerText(
       page,
-      (text) => text.includes('충돌 감속 · 곧 회복'),
+      (text) => text.includes('충돌로 속도가 줄었습니다'),
       3_000,
       'collision mission tracker text',
     )
@@ -813,7 +813,7 @@ test('M44 festival-spire collision probe keeps progress/time and returns to norm
       trackerText: collisionTrackerText,
     }
     expect(collision.collision.lastObstacleId).toBe(FESTIVAL_SPIRE.id)
-    expect(collisionTrackerText).toContain('충돌 감속 · 곧 회복')
+    expect(collisionTrackerText).toContain('충돌로 속도가 줄었습니다')
     await page.screenshot({
       path: join(
         ARTIFACT_DIR,
@@ -866,7 +866,7 @@ test('M44 festival-spire collision probe keeps progress/time and returns to norm
     expect(after.collision.recoveryRemainingSeconds).toBe(0)
     expect(after.collision.speedMultiplier).toBe(1)
     expect(after.race.elapsedMs).toBeGreaterThan(before.race.elapsedMs)
-    expect(afterTrackerText).not.toContain('충돌 감속 · 곧 회복')
+    expect(afterTrackerText).not.toContain('충돌로 속도가 줄었습니다')
     expect(
       isNormalMissionTrackerText(
         afterTrackerText,
@@ -928,7 +928,7 @@ async function startRace(
   inputMode: InputMode,
 ): Promise<void> {
   if (inputMode === 'touch') {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }
@@ -1445,7 +1445,7 @@ function isNormalMissionTrackerText(
   checkpointCount: number,
 ): boolean {
   return new RegExp(
-    `^(?:.+\\s)?관문 \\d+\\/${checkpointCount} · \\d+:\\d{2}\\.\\d{3}$`,
+    `^(?:.+\\s)?체크포인트 \\d+\\/${checkpointCount} · \\d+:\\d{2}\\.\\d{3}$`,
   ).test(text)
 }
 

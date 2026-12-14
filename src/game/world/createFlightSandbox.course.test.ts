@@ -47,6 +47,11 @@ function createMockDragon() {
   return {
     movementRoot,
     ready: Promise.resolve('fallback' as const),
+    readWingTips(left: THREE.Vector3, right: THREE.Vector3) {
+      left.set(-2, 0, 0)
+      right.set(2, 0, 0)
+      return true
+    },
     update: vi.fn(),
     setShadows: vi.fn(),
     setVolcanicReaction: vi.fn(),
@@ -68,6 +73,34 @@ describe('flight sandbox course switching', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('keeps a stable horizon through a bank, keeps a fixed lens on boost and holds the view on pause', () => {
+    dragonFactoryMock.create.mockReturnValue(createMockDragon())
+    const camera = new THREE.PerspectiveCamera(55, 16 / 9, .1, 3000)
+    const scene = new THREE.Scene()
+    const quality = resolveRenderQuality({
+      preference: 'high', coarsePointer: false, viewportWidth: 1280, devicePixelRatio: 1,
+    })
+    const sandbox = createFlightSandbox(scene, camera, PALETTE, quality, SKYKNOT_COURSE)
+    const wake = scene.getObjectByName('WingtipVortices')
+    expect(wake?.visible).toBe(false)
+    const turn = createInitialFlightState({ position: { x: 0, y: 8, z: -36 }, bankRadians: Math.PI / 6 })
+    for (let i = 0; i < 45; i++) sandbox.step(turn, i / 60, 1 / 60, 0, 0, 'race')
+    expect(wake?.visible).toBe(true)
+    expect(camera.up.toArray()).toEqual([0, 1, 0])
+    const cruiseFov = camera.fov
+    const up = camera.up.clone()
+    sandbox.step(turn, .75, 0, 0, 0, 'race')
+    expect(camera.up.distanceTo(up)).toBeLessThan(.0001)
+    const boosted = { ...turn, isBoosting: true, speed: 38.4 }
+    for (let i = 0; i < 45; i++) sandbox.step(boosted, 1 + i / 60, 1 / 60, 0, 0, 'race')
+    expect(camera.fov).toBeCloseTo(cruiseFov, 4)
+    expect(camera.up.toArray()).toEqual([0, 1, 0])
+    sandbox.resetCamera()
+    expect(wake?.visible).toBe(false)
+    sandbox.dispose()
+    expect(wake?.parent).toBeNull()
   })
 
   it('rebuilds only course gates when switching from Skyknot to the volcanic course', () => {
@@ -154,7 +187,7 @@ describe('flight sandbox course switching', () => {
     expect(volcanicGates.every(({ parent }) => parent === null)).toBe(true)
   })
 
-  it('gives the active gate a dedicated approach halo without changing course state', () => {
+  it('marks the river with leaves and the sky with wind while retaining volcanic halos', () => {
     const player = createMockDragon()
     dragonFactoryMock.create.mockReturnValue(player)
     const scene = new THREE.Scene()
@@ -179,7 +212,24 @@ describe('flight sandbox course switching', () => {
     sandbox.step(flight, 1, 1 / 60, 0, 0, 'race')
 
     const activeGate = scene.getObjectByName('M2_CourseGate_01')
-    const approachHalo = activeGate?.getObjectByName('M42_GateApproachHalo')
+    expect(activeGate?.getObjectByName('ValleyLeaves')).toBeInstanceOf(THREE.Mesh)
+    for (const child of scene.children.filter(child => child.name.startsWith('M2_CourseGate_'))) {
+      child.traverse(object => {
+        if (object instanceof THREE.Mesh) expect(object.geometry).not.toBeInstanceOf(THREE.TorusGeometry)
+      })
+    }
+    sandbox.triggerGatePass(0)
+    sandbox.step(flight, 1.02, 1 / 60, 1, 0, 'race')
+    expect(scene.getObjectByName('M3_GatePassWave')?.visible).toBe(false)
+    expect(scene.getObjectByName('M2_CourseGate_02')?.visible).toBe(true)
+    expect(sandbox.debugSnapshot?.(flight)).toMatchObject({
+      activeGateIndex: 1,
+      checkpointCount: 6,
+    })
+
+    sandbox.setCourse(VOLCANIC_ARCHIPELAGO_COURSE)
+    sandbox.step(flight, 2, 1 / 60, 0, 0, 'race')
+    const approachHalo = scene.getObjectByName('M2_CoolingSeal_01')?.getObjectByName('M42_GateApproachHalo')
 
     expect(approachHalo).toBeInstanceOf(THREE.Mesh)
     expect(
@@ -190,7 +240,7 @@ describe('flight sandbox course switching', () => {
     ).toBeGreaterThan(0.15)
     expect(sandbox.debugSnapshot?.(flight)).toMatchObject({
       activeGateIndex: 0,
-      checkpointCount: 6,
+      checkpointCount: 4,
     })
 
     sandbox.dispose()

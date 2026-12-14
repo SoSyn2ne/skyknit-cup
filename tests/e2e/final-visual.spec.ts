@@ -69,7 +69,7 @@ test('keeps the dragon, wind threads, and active gate readable in flight', async
     'renderer-ready',
   )
   if (testInfo.project.name.startsWith('touch')) {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }
@@ -142,7 +142,7 @@ test('drives the RC3 boost and collision expressions', async ({
     'renderer-ready',
   )
   if (testInfo.project.name.startsWith('touch')) {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }

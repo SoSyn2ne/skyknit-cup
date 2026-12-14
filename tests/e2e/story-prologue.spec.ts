@@ -1,3 +1,4 @@
+import { PLAYABLE_MISSION_CATALOG } from '../../src/game/missions/missionRules'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import type { FlightDebugSnapshot } from '../../src/game/createRenderer'
@@ -104,22 +105,22 @@ test('keeps the prologue accessible and the paused mission state intact at every
   expect(page.viewportSize()).toEqual(viewport)
 
   const storyOpener = page.getByRole('button', {
-    name: '첫 하늘매듭 서막 보기',
+    name: '프롤로그',
   })
-  await expect(storyOpener).toHaveText('서막 보기')
+  await expect(storyOpener).toHaveText('프롤로그')
   await expectControlInViewport(storyOpener, viewport)
   await storyOpener.click()
 
   const storyDialog = page.getByRole('dialog', {
-    name: '첫 하늘매듭 서막',
+    name: '프롤로그',
   })
   await expect(storyDialog).toBeVisible()
   await expect(
     storyDialog.getByRole('heading', {
-      name: '서막 · 끊어진 첫 매듭',
+      name: '폭포 협곡의 아침',
     }),
   ).toBeVisible()
-  await expect(storyDialog).toContainText('비행의 메아리')
+  await expect(storyDialog).toContainText('최고 기록')
   await expect(page.locator('.race-hud')).toBeHidden()
   expect((await snapshot(page))?.race.phase).toBe('ready')
   await expectDialogFitsViewport(page, storyDialog, viewport)
@@ -130,7 +131,7 @@ test('keeps the prologue accessible and the paused mission state intact at every
   await expect(page.locator('.race-hud')).toBeVisible()
   expect((await snapshot(page))?.race.phase).toBe('ready')
 
-  await page.getByRole('button', { name: '비행 시작' }).click()
+  await page.getByRole('button', { name: '레이스 시작' }).click()
   await expect
     .poll(async () => (await snapshot(page))?.race.phase, {
       timeout: 6_000,
@@ -151,12 +152,16 @@ test('keeps the prologue accessible and the paused mission state intact at every
     .toBe('paused')
 
   const pauseDialog = page.getByRole('dialog', {
-    name: '바람길 일시정지',
+    name: '일시정지',
   })
   const missionSelect = pauseDialog.locator('[data-mission-select="true"]')
   await expect(missionSelect).toBeVisible()
   await expect(missionSelect).toBeEnabled()
-  await expect(missionSelect.locator('option')).toHaveCount(7)
+  const options = missionSelect.locator('option')
+  await expect(options).toHaveCount(PLAYABLE_MISSION_CATALOG.length)
+  for (const [index, mission] of PLAYABLE_MISSION_CATALOG.entries()) {
+    await expect(options.nth(index)).toContainText(mission.name)
+  }
   const pausedBeforeStory = await snapshot(page)
   expect(pausedBeforeStory).not.toBeNull()
 
@@ -178,7 +183,7 @@ test('keeps the prologue accessible and the paused mission state intact at every
   await expect(storyOpener).toBeFocused()
   await expect(missionSelect).toBeVisible()
   await expect(missionSelect).toBeInViewport()
-  await expect(page.getByRole('button', { name: '계속 날기' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '계속하기' })).toBeVisible()
 
   const pausedAfterStory = await snapshot(page)
   expect(pausedAfterStory?.race.phase).toBe('paused')

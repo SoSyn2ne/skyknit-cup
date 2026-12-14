@@ -249,30 +249,30 @@ describe('mission HUD formatting', () => {
   })
 
   it.each([
-    ['first-skyknot', '관문 4/6 · 1:31.250'],
-    ['boost-mastery', '관문 4/6 · 돌풍 3/2'],
-    ['no-respawn', '관문 4/6 · 돌풍 3/2 · 리스폰 2'],
-    ['time-trial', '1:31.250 / 1:40.000 · 돌풍 3/2 · 리스폰 2'],
+    ['first-skyknot', '체크포인트 4/6 · 1:31.250'],
+    ['boost-mastery', '체크포인트 4/6 · 부스트 3/2'],
+    ['no-respawn', '체크포인트 4/6 · 부스트 3/2 · 복귀 2'],
+    ['time-trial', '1:31.250 / 1:40.000 · 부스트 3/2 · 복귀 2'],
     [
       'clean-flight',
-      '1:31.250 / 1:40.000 · 충돌 1 · 리스폰 2 · 돌풍 3/2',
+      '1:31.250 / 1:40.000 · 충돌 1 · 복귀 2 · 부스트 3/2',
     ],
     [
       'golden-knot',
-      '1:31.250 / 1:30.000 · 충돌 1 · 리스폰 2 · 돌풍 3/4',
+      '1:31.250 / 1:30.000 · 충돌 1 · 복귀 2 · 부스트 3/4',
     ],
     [
       'heart-of-sun',
-      '분화 탈출 · 남은 0:00.000 · 충돌 1 · 리스폰 2 · 돌풍 3/2',
+      '분화 탈출 · 남은 0:00.000 · 충돌 1 · 복귀 2 · 부스트 3/2',
     ],
   ] as const)('formats %s progress', (missionId, label) => {
     expect(formatMissionProgress(missionId, attempt, 6)).toBe(label)
   })
 
   it.each([
-    [{ kind: 'off-course' }, '코스 이탈 · 관문 복귀 준비'],
-    [{ kind: 'collision' }, '충돌 감속 · 곧 회복'],
-    [{ kind: 'respawn' }, '관문 복귀 · 기록 계속'],
+    [{ kind: 'off-course' }, '코스를 벗어났습니다'],
+    [{ kind: 'collision' }, '충돌로 속도가 줄었습니다'],
+    [{ kind: 'respawn' }, '체크포인트로 복귀했습니다'],
   ] as const)('formats transient notice %o', (notice, label) => {
     expect(formatTransientNotice(notice)).toBe(label)
   })
@@ -389,15 +389,13 @@ describe('audio setting formatting', () => {
 describe('first flight onboarding', () => {
   it('keeps keyboard and touch control hints compact and input-specific', () => {
     expect(getRaceOnboardingSteps('keyboard')).toEqual([
-      'W/S 고도',
-      'A/D 회전',
-      'Space 돌풍',
+      '방향키 / WASD 비행',
+      'Space 부스트',
       'Esc 일시정지',
     ])
     expect(getRaceOnboardingSteps('touch')).toEqual([
-      '왼쪽 스틱 방향',
-      '오른쪽 돌풍',
-      'Ⅱ 일시정지',
+      '왼쪽 스틱으로 비행',
+      '오른쪽 버튼으로 부스트',
     ])
   })
 
@@ -453,9 +451,8 @@ describe('first flight onboarding', () => {
 
       expect(onboarding.attributes.get('aria-label')).toBe('기본 조작')
       expect(onboarding.children.map((child) => child.textContent)).toEqual([
-        '왼쪽 스틱 방향',
-        '오른쪽 돌풍',
-        'Ⅱ 일시정지',
+        '왼쪽 스틱으로 비행',
+        '오른쪽 버튼으로 부스트',
       ])
     } finally {
       if (previousDocument === undefined) {
@@ -497,7 +494,7 @@ describe('Sky League HUD formatting', () => {
         isNewBest: false,
         inserted: false,
       }),
-    ).toBe('Top 10 밖')
+    ).toBe('10위 밖')
   })
 
   it('only rebuilds cached result and leaderboard DOM for a new signature', () => {
@@ -559,7 +556,7 @@ describe('Sky League HUD formatting', () => {
       )
       const retry = findByText(
         hud.element as unknown as TestElement,
-        '다시 달리기',
+        '재도전',
       )
       const firstResultNode = result.children[0]
 
@@ -730,7 +727,7 @@ describe('Sky League HUD formatting', () => {
       hud.update(firstSuccess)
       const next = findByText(
         hud.element as unknown as TestElement,
-        '다음 미션',
+        '다음 도전',
       )
       expect(next.hidden).toBe(false)
 
@@ -757,7 +754,7 @@ describe('Sky League HUD formatting', () => {
           hud.element as unknown as TestElement,
           'race-hud__detail',
         ).textContent,
-      ).toContain('모든 미션')
+      ).toContain('모든 도전')
     } finally {
       if (previousDocument === undefined) {
         Reflect.deleteProperty(globalThis, 'document')
@@ -821,8 +818,8 @@ describe('Sky League HUD formatting', () => {
         'characterWorkshopOpen',
         'true',
       )
-      expect(opener.textContent).toBe('캐릭터 꾸미기')
-      expect(opener.attributes.get('aria-label')).toBe('캐릭터 꾸미기')
+      expect(opener.textContent).toBe('캐릭터 선택')
+      expect(opener.attributes.get('aria-label')).toBe('캐릭터 선택')
       expect(opener.className).toContain('race-hud__character-workshop')
       expect(opener.hidden).toBe(false)
       opener.dispatch('click')
@@ -897,21 +894,22 @@ describe('Sky League HUD formatting', () => {
       hud.update(ready)
       const root = hud.element as unknown as TestElement
       const opener = findByDataset(root, 'storyPrologueOpen', 'true')
-      const storyHook = findByClass(root, 'race-hud__story-hook')
       const liveDelta = findByDataset(root, 'raceDelta', 'true')
 
-      expect(storyHook.textContent).toBe(
-        '끊어진 첫 매듭을 잇고, 세 군도의 새벽을 되돌리세요.',
-      )
-      expect(storyHook.hidden).toBe(false)
-      expect(opener.textContent).toBe('서막 보기')
+      const toggle = findByDataset(root, 'settingsToggle', 'true')
+      const settings = findByClass(root, 'race-hud__settings')
+      expect(settings.hidden).toBe(true)
+      toggle.dispatch('click')
+      expect(settings.hidden).toBe(false)
+      expect(toggle.attributes.get('aria-expanded')).toBe('true')
+      expect(opener.textContent).toBe('프롤로그')
       expect(opener.attributes.get('aria-label')).toBe(
-        '첫 하늘매듭 서막 보기',
+        '프롤로그',
       )
       expect(opener.hidden).toBe(false)
-      expect(liveDelta.textContent).toBe('메아리 없음')
+      expect(liveDelta.textContent).toBe('비교 기록 없음')
       expect(liveDelta.attributes.get('aria-label')).toBe(
-        '비행의 메아리와 기록 차이',
+        '최고 기록과의 차이',
       )
       opener.dispatch('click')
       expect(openCalls).toBe(1)
@@ -922,9 +920,9 @@ describe('Sky League HUD formatting', () => {
         mission: { ...ready.mission, status: 'active' },
       } as RaceHudView)
       expect(opener.hidden).toBe(false)
-      expect(storyHook.hidden).toBe(true)
-      expect(findByText(root, '계속 날기').hidden).toBe(false)
-      expect(findByText(root, '미션 변경')).toBeDefined()
+      expect(settings.hidden).toBe(true)
+      expect(findByText(root, '계속하기').hidden).toBe(false)
+      expect(findByText(root, '레이스 변경')).toBeDefined()
 
       hud.update(finished)
       expect(opener.hidden).toBe(true)
@@ -989,17 +987,13 @@ describe('Sky League HUD formatting', () => {
       const tracker = findByDataset(root, 'missionTracker', 'true')
       const trackerProgress = tracker.children[1]
 
-      expect(detail.textContent).toBe(
-        'Enter 시작 · 방향키/WASD 비행 · Space/Shift 돌풍',
-      )
+      expect(detail.hidden).toBe(true)
 
       hud.update({
         ...ready,
         inputDevice: 'touch',
       })
-      expect(detail.textContent).toBe(
-        '왼쪽 스틱으로 비행 · 오른쪽 버튼으로 돌풍',
-      )
+      expect(findByDataset(root, 'raceOnboarding', 'true').dataset.device).toBe('touch')
 
       const racing: RaceHudView = {
         ...ready,
@@ -1021,10 +1015,10 @@ describe('Sky League HUD formatting', () => {
         transientNotice: { kind: 'respawn' },
       })
       expect(tracker.hidden).toBe(false)
-      expect(trackerProgress.textContent).toBe('관문 복귀 · 기록 계속')
+      expect(trackerProgress.textContent).toBe('체크포인트로 복귀했습니다')
 
       hud.update(racing)
-      expect(trackerProgress.textContent).toBe('관문 4/6 · 1:20.000')
+      expect(trackerProgress.textContent).toBe('체크포인트 4/6 · 1:20.000')
     } finally {
       if (previousDocument === undefined) {
         Reflect.deleteProperty(globalThis, 'document')

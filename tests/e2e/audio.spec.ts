@@ -107,7 +107,7 @@ test('gates generated audio behind gesture, edges, and mute', async ({
   const pausedWingFlapCues = (await readAudio(page))?.wingFlapCues ?? 0
   await page.waitForTimeout(600)
   expect((await readAudio(page))?.wingFlapCues).toBe(pausedWingFlapCues)
-  await page.getByRole('button', { name: '계속 날기' }).click()
+  await page.getByRole('button', { name: '계속하기' }).click()
   await expect.poll(() => readPhase(page)).toBe('racing')
   await expect
     .poll(async () => (await readAudio(page))?.wingFlapCues)
@@ -143,14 +143,15 @@ test('gates generated audio behind gesture, edges, and mute', async ({
         ? null
         : { gateCues: audio.gateCues, finishCues: audio.finishCues }
     })
-    .toEqual({ gateCues: 6, finishCues: 1 })
+    .toEqual({ gateCues: 5, finishCues: 1 })
 
+  await page.locator('[data-settings-toggle]').click()
   await page.getByRole('button', { name: '소리 끄기' }).click()
   await expect
     .poll(async () => (await readAudio(page))?.muted)
     .toBe(true)
   const mutedWingFlapCues = (await readAudio(page))?.wingFlapCues ?? 0
-  await page.getByRole('button', { name: '다시 달리기' }).click()
+  await page.getByRole('button', { name: '재도전' }).click()
   await expect.poll(() => readPhase(page), { timeout: 6_000 }).toBe('racing')
   await page.waitForTimeout(600)
   expect((await readAudio(page))?.wingFlapCues).toBe(mutedWingFlapCues)
@@ -168,6 +169,7 @@ test('exposes BGM settings on the ready screen without starting playback', async
       testInfo.project.name !== 'touch-minimum',
   )
   await page.goto('/?mode=race')
+  await page.locator('[data-settings-toggle]').click()
   const volume = page.locator('[data-race-music-volume="true"]')
   await expect(volume).toBeVisible()
   await expect(volume).toHaveValue('35')
@@ -218,7 +220,7 @@ test('exposes BGM settings on the ready screen without starting playback', async
           panelFitsWithoutScroll: panel.scrollHeight <= panel.clientHeight + 1,
           muteInside: isInside(muteRect),
           volumeInside: isInside(volumeRect),
-          muteSize: [muteRect.width, muteRect.height],
+          muteMeetsMinimum: muteRect.width >= 44 && muteRect.height >= 44,
           volumeHeight: volumeRect.height,
         }
       }),
@@ -226,7 +228,7 @@ test('exposes BGM settings on the ready screen without starting playback', async
       panelFitsWithoutScroll: true,
       muteInside: true,
       volumeInside: true,
-      muteSize: [44, 44],
+      muteMeetsMinimum: true,
       volumeHeight: 44,
     })
   }
@@ -289,7 +291,7 @@ test('streams, controls, persists, and keeps game BGM across modes', async ({
     'data-state',
     'renderer-ready',
   )
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(async () => (await readAudio(page))?.bgmPlaying)
     .toBe(true)
@@ -351,7 +353,7 @@ test('streams, controls, persists, and keeps game BGM across modes', async ({
     .toBe(true)
 
   await page.getByRole('button', { name: '일시정지' }).click()
-  await page.getByRole('button', { name: '미션 선택으로' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
   await expect.poll(async () => readAudio(page)).toMatchObject({
     musicActive: true,
     bgmPlaying: true,
@@ -359,7 +361,7 @@ test('streams, controls, persists, and keeps game BGM across modes', async ({
   expect(failedAudioResponses).toEqual([])
 
   await page.reload()
-  await page.getByRole('button', { name: '비행 시작' }).click()
+  await page.getByRole('button', { name: '레이스 시작' }).click()
   await expect(page.locator('[data-explore-music-volume="true"]')).toHaveValue(
     '60',
   )

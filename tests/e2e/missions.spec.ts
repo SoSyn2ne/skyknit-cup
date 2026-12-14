@@ -99,13 +99,13 @@ test('selects, fails, and retries a collision-free mission', async ({
   await finishQaCourse(page)
 
   const result = page.locator('.race-hud__result')
-  await expect(result).toContainText('미션 결과')
+  await expect(result).toContainText('도전 결과')
   await expect(result).toContainText('실패')
   await expect(result).toContainText('최고 등급')
   await expect(result).toContainText('기록 없음')
   await capture(page, testInfo.project.name, 'mission-failure')
 
-  await page.getByRole('button', { name: '다시 달리기' }).click()
+  await page.getByRole('button', { name: '재도전' }).click()
   await expect
     .poll(async () => (await snapshot(page))?.race.mission)
     .toMatchObject({
@@ -150,7 +150,7 @@ test('completes a mission, saves its grade, and advances to the unlocked next mi
   const mission = (await snapshot(page))?.race.mission
   expect(mission?.result).toMatchObject({ success: true, grade: 'gold' })
   await expect(page.locator('.race-hud__result')).toContainText('골드')
-  const nextMission = page.getByRole('button', { name: '다음 미션' })
+  const nextMission = page.getByRole('button', { name: '다음 도전' })
   await expect(nextMission).toBeVisible()
   await expect(nextMission).toBeInViewport()
   await capture(page, testInfo.project.name, 'mission-success')
@@ -193,7 +193,7 @@ test('completes a mission, saves its grade, and advances to the unlocked next mi
     missionSelect.locator('option[value="boost-mastery"]'),
   ).toHaveCount(0)
   await expect(page.locator('[data-mission-unlock-status="true"]')).toContainText(
-    '질풍 시간전',
+    '시간 도전',
   )
   await capture(page, testInfo.project.name, 'mission-selection-return')
 })
@@ -223,7 +223,7 @@ test('changes the selected mission from the Escape pause dialog with the keyboar
     .toBe('paused')
 
   const pauseDialog = page.getByRole('dialog', {
-    name: '바람길 일시정지',
+    name: '일시정지',
   })
   const pausedMissionSelect = pauseDialog.locator(
     '[data-mission-select="true"]',
@@ -351,7 +351,7 @@ test('keeps mission change visible in the pause dialog at every required viewpor
   }
 
   const pauseDialog = page.getByRole('dialog', {
-    name: '바람길 일시정지',
+    name: '일시정지',
   })
   const missionSelect = pauseDialog.locator('[data-mission-select="true"]')
   await expect(missionSelect).toBeVisible()

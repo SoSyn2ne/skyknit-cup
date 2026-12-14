@@ -176,7 +176,7 @@ describe('boost gauge DOM contract', () => {
 
       expect(gauge.element.hidden).toBe(false)
       expect(meter.attributes.get('role')).toBe('meter')
-      expect(meter.attributes.get('aria-label')).toBe('돌풍 에너지')
+      expect(meter.attributes.get('aria-label')).toBe('부스트 에너지')
       expect(meter.attributes.get('aria-valuemin')).toBe('0')
       expect(meter.attributes.get('aria-valuemax')).toBe('100')
       expect(meter.attributes.get('aria-valuenow')).toBe('100')
@@ -247,7 +247,7 @@ describe('boost gauge DOM contract', () => {
           'boostHint',
         ),
       ).toBe(hint)
-      expect(hint.textContent).toBe('터치 돌풍')
+      expect(hint.textContent).toBe('부스트')
     })
   })
 

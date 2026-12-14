@@ -38,7 +38,7 @@ const SUPPORTED_CODES = new Set([
 ])
 const ACTION_CODES = new Set(['Escape', 'KeyR', 'KeyE', 'Enter', 'KeyM'])
 const INTERACTIVE_SELECTOR =
-  'button, input, select, textarea, [contenteditable="true"]'
+  'button, input, select, textarea, a[href], [contenteditable="true"]'
 
 export function isInteractiveKeyboardTarget(
   target: EventTarget | null,

@@ -97,21 +97,24 @@ function distance(left: Vec3Like, right: Vec3Like): number {
   )
 }
 
-export const SKYKNOT_COURSE: readonly CourseCheckpoint[] =
-  CHECKPOINT_CENTERS.map((center, index) => {
+export function buildGates(centers: readonly Vec3Like[], start: RespawnAnchor, prefix: string): readonly CourseCheckpoint[] {
+  return centers.map((center, index) => {
     const previous =
       index === 0
-        ? START_ANCHOR.position
-        : (CHECKPOINT_CENTERS[index - 1] ?? START_ANCHOR.position)
+        ? start.position
+        : centers[index-1]
 
     return {
-      id: `gate-${String(index + 1).padStart(2, '0')}`,
+      id: `${prefix}-${String(index + 1).padStart(2, '0')}`,
       kind: 'gate',
       center,
       normal: normalize(subtract(center, previous)),
       radius: 22,
     }
   })
+}
+
+export const SKYKNOT_COURSE = buildGates(CHECKPOINT_CENTERS, START_ANCHOR, 'gate')
 
 export const VOLCANIC_ARCHIPELAGO_COURSE: readonly CourseCheckpoint[] =
   VOLCANIC_CHECKPOINTS.map((checkpoint, index) => {

@@ -97,7 +97,7 @@ function hasSameMemoryCounts(
 }
 
 async function enterFestivalHub(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await page.evaluate(() =>
     window.__DRAGON_RACE_TEST__?.qaExploreRegion('festival-hub'),
   )
@@ -179,7 +179,7 @@ async function completeFestivalCoinRoute(page: Page): Promise<void> {
 }
 
 async function openAndCloseMap(page: Page): Promise<void> {
-  const mapButton = page.getByRole('button', { name: '군도 지도 열기' })
+  const mapButton = page.getByRole('button', { name: '지도 열기' })
   await mapButton.click()
   await expect
     .poll(async () => (await readSnapshot(page))?.exploration.mapOpen)
@@ -212,7 +212,7 @@ async function finishSelectedMission(page: Page): Promise<void> {
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('finished')
-  await page.getByRole('button', { name: '미션 선택' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('ready')
@@ -233,7 +233,7 @@ async function warmRaceRenderer(page: Page): Promise<void> {
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('finished')
-  await page.getByRole('button', { name: '미션 선택' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('ready')

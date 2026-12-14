@@ -9,7 +9,7 @@ import type { RenderQualityTier } from '../quality/qualityPolicy'
 export interface PostProcessingPipeline {
   readonly composer: EffectComposer
   isComposerInitialized(): boolean
-  render(): void
+  render(valleyLight?: number): void
   setSize(width: number, height: number, pixelRatio?: number): void
   setQuality(tier: RenderQualityTier): void
   setFocusY(y: number): void
@@ -31,6 +31,7 @@ export const BrunoTiltShiftDOFShader = {
     uStart: { value: 0.16 },
     uEnd: { value: 0.46 },
     uAmount: { value: 0.0036 },
+    uValleyLight: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -46,19 +47,27 @@ export const BrunoTiltShiftDOFShader = {
     uniform float uStart;
     uniform float uEnd;
     uniform float uAmount;
+    uniform float uValleyLight;
     varying vec2 vUv;
 
     float rand(vec2 co) {
       return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
     }
 
+    vec4 displayColor(vec4 linearColor) {
+      vec4 graded = linearColor;
+      #ifdef TONE_MAPPING
+        graded.rgb = toneMapping(graded.rgb);
+      #endif
+      return mix(linearColor, linearToOutputTexel(graded), uValleyLight);
+    }
     void main() {
       vec4 baseColor = texture2D(tDiffuse, vUv);
       float dist = abs(vUv.y - uFocusY);
       float blurFactor = smoothstep(uStart, uEnd, dist);
 
       if (blurFactor < 0.002) {
-        gl_FragColor = baseColor;
+        gl_FragColor = displayColor(baseColor);
         return;
       }
 
@@ -80,7 +89,7 @@ export const BrunoTiltShiftDOFShader = {
       }
 
       vec4 blurred = sum / totalWeight;
-      gl_FragColor = mix(baseColor, blurred, blurFactor);
+      gl_FragColor = displayColor(mix(baseColor, blurred, blurFactor));
     }
   `,
 }
@@ -161,11 +170,17 @@ export function createPostProcessing(
     isComposerInitialized(): boolean {
       return composer !== null
     },
-    render(): void {
-      if (currentTier === 'low') {
+    render(valleyLight = 0): void {
+      if (currentTier === 'low' || valleyLight === 1) {
         renderer.render(scene, camera)
       } else {
-        ensureComposer().render()
+        const pipeline = ensureComposer()
+        if (bloomPass && dofPass) {
+          bloomPass.strength = .28 * (1 - valleyLight)
+          dofPass.uniforms.uValleyLight.value = valleyLight
+          dofPass.uniforms.uAmount.value = .0036 * (1 - valleyLight)
+        }
+        pipeline.render()
       }
     },
     setSize(width: number, height: number, pixelRatio = 1): void {

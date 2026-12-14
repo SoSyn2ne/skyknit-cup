@@ -36,12 +36,13 @@ export interface GameAudio {
   setPageVisible(visible: boolean): void
   setAmbientWind(strength: number): void
   setVolcanicIntensity(intensity: number): void
-  playGate(): void
+  playGate(checkpointIndex?: number): void
   playDiscovery(): void
+  playWindChime(low: boolean): void
   playWindEntry(): void
   playRockWarning(): void
   playLavaWarning(): void
-  playCoolingSeal(): void
+  playCoolingSeal(checkpointIndex?: number): void
   playEruptionEscape(): void
   playWingFlap(): void
   setBoosting(boosting: boolean): void
@@ -62,6 +63,9 @@ function defaultMusicElementFactory(): HTMLAudioElement {
 }
 
 const MUSIC_FILE_BASENAME = 'sovereign-of-the-sunrise-skies-loop'
+// E–A–G♯–B–C♯ leads back to the A-major finish fanfare.
+const SKYKNOT_GATE_HZ = [329.63, 440, 415.3, 493.88, 554.37] as const
+const COOLING_SEAL_HZ = [293.66, 349.23, 392] as const
 
 function musicAssetUrl(extension: 'ogg' | 'm4a'): string {
   return `${import.meta.env.BASE_URL}assets/audio/${MUSIC_FILE_BASENAME}.${extension}`
@@ -759,10 +763,10 @@ export function createGameAudio(
       volcanicAmbienceIntensity = Math.min(1, Math.max(0, intensity))
       syncVolcanicAmbience()
     },
-    playGate: () => {
+    playGate: (checkpointIndex = -1) => {
       if (
         playTone({
-          frequency: 620,
+          frequency: SKYKNOT_GATE_HZ[checkpointIndex] ?? 620,
           durationSeconds: 0.16,
           type: 'triangle',
           volume: 0.07,
@@ -796,6 +800,12 @@ export function createGameAudio(
       if (playNoiseBurst(WIND_ENTRY_BURST, windEntryCues + 501)) {
         windEntryCues += 1
       }
+    },
+    playWindChime: (low) => {
+      const pitch = low ? 294 : 440
+      playTone({ frequency: pitch, durationSeconds: .7, volume: .055 })
+      playTone({ frequency: pitch * 1.5, delaySeconds: .075, durationSeconds: .6, volume: .025 })
+      playTone({ frequency: pitch * 2.4, delaySeconds: .02, durationSeconds: .3, volume: .012 })
     },
     playRockWarning: () => {
       const played = [
@@ -835,11 +845,12 @@ export function createGameAudio(
       ].some(Boolean)
       if (played) lavaWarningCues += 1
     },
-    playCoolingSeal: () => {
+    playCoolingSeal: (checkpointIndex = 0) => {
+      const root = COOLING_SEAL_HZ[checkpointIndex] ?? COOLING_SEAL_HZ[0]
       const played = [
-        { frequency: 660, delaySeconds: 0 },
-        { frequency: 880, delaySeconds: 0.1 },
-        { frequency: 1_174, delaySeconds: 0.2 },
+        { frequency: root, delaySeconds: 0 },
+        { frequency: root * 1.5, delaySeconds: 0.1 },
+        { frequency: root * 1.25, delaySeconds: 0.2 },
       ]
         .map((tone) =>
           playTone({

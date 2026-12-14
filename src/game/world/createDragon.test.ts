@@ -451,6 +451,42 @@ describe('Milestone 38 guardian visual contract', () => {
     vi.unstubAllGlobals()
   })
 
+  it('flexes the outer membrane while the shoulder stays anchored and resets the hips at rest', async () => {
+    const asset = createValidDragonAsset()
+    const hip = new THREE.Group()
+    hip.name = 'LegRig_Hind_R'
+    asset.getObjectByName('DragonRoot')?.add(hip)
+    loaderMock.loadAsync.mockResolvedValue({ scene: asset })
+    const dragon = createDragon(PALETTE)
+    await expect(dragon.ready).resolves.toBe('glb')
+    const wing = asset.getObjectByName('Dragon_Wing_L') as THREE.Mesh
+    const morph = wing.geometry.morphAttributes.position?.[0]
+    expect(morph).toBeDefined()
+    const position = wing.geometry.getAttribute('position')
+    const tip = Array.from({ length: position.count }, (_, i) => i).find(i => position.getX(i) < 0)!
+    const root = Array.from({ length: position.count }, (_, i) => i).find(i => position.getX(i) > 0)!
+    expect(morph?.getY(tip)).toBeGreaterThan(.1)
+    expect(morph?.getY(root)).toBe(0)
+    const flight = createInitialFlightState({ position: { x: 0, y: 8, z: 0 }, headingRadians: 0 })
+    dragon.update(flight, { ...GUARDIAN_TEST_POSE, flightArticulation: {
+      heave: .12, delayedStroke: .25, wristFlex: .8, sweep: .3, rollTrim: .1, hipPitch: -.7,
+    } })
+    expect(wing.morphTargetInfluences?.[0]).toBeCloseTo(.9)
+    expect(hip.rotation.x).toBeCloseTo(-.7)
+    const left = new THREE.Vector3()
+    const right = new THREE.Vector3()
+    expect(dragon.readWingTips(left, right)).toBe(true)
+    const flexedTip = new THREE.Vector3()
+    wing.getVertexPosition(tip, flexedTip)
+    expect(left.distanceTo(wing.localToWorld(flexedTip))).toBeLessThan(1e-5)
+    expect(right.x).toBeGreaterThan(left.x)
+    dragon.update(flight, GUARDIAN_TEST_POSE)
+    expect(wing.morphTargetInfluences?.[0]).toBe(0)
+    expect(hip.rotation.x).toBe(0)
+    dragon.dispose()
+    expect(dragon.readWingTips(left, right)).toBe(false)
+  })
+
   it('maps each character id to its own GLB asset', async () => {
     loaderMock.loadAsync.mockImplementation(async () => ({
       scene: createValidDragonAsset(),

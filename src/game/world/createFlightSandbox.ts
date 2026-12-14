@@ -10,6 +10,7 @@ import {
   type CharacterLoadout,
 } from '../customization/characterCatalog'
 import {
+  FLIGHT_TUNING,
   getForwardVector,
   type FlightState,
 } from '../flight/flightModel'
@@ -21,6 +22,12 @@ import {
   type DragonVisual,
 } from './createDragon'
 import { createWorld, type WorldDebugSnapshot } from './createWorld'
+import { getExplorationSurfaceHeight } from './explorationSurface'
+import { openingSkyWeight, openingSurfaceHeight } from './openingValleySurface'
+import { openingRiverX } from './openingValleyTerrain'
+import type { RaceRegion } from './raceRegion'
+import { createSkyPass } from './skyPass'
+import { createWingWake } from './wingWake'
 import { getCollisionCameraOffset } from './cameraFeedback'
 import type { CourseCheckpoint } from './course'
 import { SKYKNOT_COURSE } from './course'
@@ -107,6 +114,7 @@ export interface FlightSandbox {
     loadout: CharacterLoadout,
   ) => Promise<'fallback' | 'glb'>
   setCourse: (course: readonly CourseCheckpoint[]) => void
+  setRegion: (region: RaceRegion) => void
   setVolcanicReaction: (intensity: number) => void
   setQuality: (quality: RenderQualityBudget) => void
   dispose: () => void
@@ -150,7 +158,7 @@ function getMotionProfileForLoadout(
   )
 }
 
-interface GateVisual {
+type GateVisual = ReturnType<typeof createSkyPass> | {
   readonly group: THREE.Group
   readonly ringMaterial: THREE.MeshStandardMaterial
   readonly runeMaterial: THREE.MeshStandardMaterial
@@ -167,7 +175,6 @@ const GATE_PLANE_NORMAL = new THREE.Vector3(0, 0, 1)
 const CAMERA_POSITION_OMEGA = 7.5
 const CAMERA_LOOK_OMEGA = 9
 const CAMERA_DEFAULT_FOV = 55
-const CAMERA_BOOST_FOV = 63
 const CAMERA_FOV_FOLLOW_RATE = 8
 const CAMERA_BACK_DISTANCE = 8
 const CAMERA_HEIGHT = 3.2
@@ -324,19 +331,20 @@ function createGate(
         : 'CourseGate'
   group.name = `M2_${gatePrefix}_${String(index + 1).padStart(2, '0')}`
   group.userData.checkpointKind = checkpoint.kind
-  const ringColor =
-    checkpoint.kind === 'cooling-seal'
-      ? palette.gateRune
-      : checkpoint.kind === 'escape'
-        ? '#ff7b32'
-        : palette.wingGold
-  const runeColor =
-    checkpoint.kind === 'escape' ? palette.wingGold : palette.gateRune
+  group.position.copy(checkpoint.center)
+  const normal = new THREE.Vector3().copy(checkpoint.normal)
+  if (checkpoint.kind === 'gate') {
+    group.lookAt(normal.add(group.position))
+    return createSkyPass(group, checkpoint.radius, checkpoint.id === SKYKNOT_COURSE[0].id)
+  }
+  group.quaternion.setFromUnitVectors(GATE_PLANE_NORMAL, normal)
+  const ringColor = checkpoint.kind === 'cooling-seal' ? palette.gateRune : '#ff7b32'
+  const runeColor = checkpoint.kind === 'escape' ? palette.wingGold : palette.gateRune
 
   const ringMaterial = new THREE.MeshStandardMaterial({
     color: ringColor,
     emissive: ringColor,
-    emissiveIntensity: checkpoint.kind === 'gate' ? 0.08 : 0.28,
+    emissiveIntensity: 0.28,
     roughness: 0.26,
     metalness: 0.62,
   })
@@ -348,7 +356,7 @@ function createGate(
     transparent: true,
   })
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(checkpoint.radius, 0.44, 12, 64),
+    new THREE.TorusGeometry(checkpoint.radius, .44, 12, 64),
     ringMaterial,
   )
   const haloMaterial = new THREE.MeshBasicMaterial({
@@ -403,19 +411,6 @@ function createGate(
   runeWheel.name = `M3_GateRunes_${String(index + 1).padStart(2, '0')}`
 
   group.add(halo, approachHalo, ring, innerRune, runeWheel)
-  group.position.set(
-    checkpoint.center.x,
-    checkpoint.center.y,
-    checkpoint.center.z,
-  )
-  group.quaternion.setFromUnitVectors(
-    GATE_PLANE_NORMAL,
-    new THREE.Vector3(
-      checkpoint.normal.x,
-      checkpoint.normal.y,
-      checkpoint.normal.z,
-    ),
-  )
 
   return {
     group,
@@ -653,7 +648,10 @@ export function createFlightSandbox(
   let lastDragonFlight: FlightState | null = null
   let quality = initialQuality
   const world = createWorld(scene, camera, palette, quality)
+  const wake = createWingWake()
+  scene.add(wake.mesh)
   let activeCourse = course
+  let region: RaceRegion = 'valley'
   let gates = activeCourse.map((checkpoint, index) =>
     createGate(checkpoint, index, palette),
   )
@@ -767,10 +765,6 @@ export function createFlightSandbox(
   const reducedMotion = (): boolean =>
     reducedMotionQuery.matches || forceReducedMotion
 
-  let cameraRoll = 0
-  let cameraRollVelocity = 0
-  const cameraViewDirection = new THREE.Vector3()
-  const cameraDynamicUp = new THREE.Vector3()
 
   camera.up.copy(WORLD_UP)
   camera.fov = CAMERA_DEFAULT_FOV
@@ -781,6 +775,7 @@ export function createFlightSandbox(
     const materials = new Set<THREE.Material>()
     gate.group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return
+      if (object instanceof THREE.InstancedMesh) object.dispose()
       if (!geometries.has(object.geometry)) {
         object.geometry.dispose()
         geometries.add(object.geometry)
@@ -834,7 +829,14 @@ export function createFlightSandbox(
 
     for (const [index, gate] of gates.entries()) {
       const active = index === activeGateIndex
-      gate.group.visible = active
+      // The leaves stay in the world as the follow camera crosses the river.
+      const trailing = region === 'valley' && index + 1 === activeGateIndex && 'updateWind' in gate &&
+        camera.position.distanceToSquared(gate.group.position) < 45 * 45
+      gate.group.visible = active || trailing
+      if ('updateWind' in gate) {
+        if (gate.group.visible) gate.updateWind(motionReduced ? 0 : simulationSeconds)
+        continue
+      }
       gate.ringMaterial.opacity = active ? 1 : 0.2
       gate.ringMaterial.emissive.set(active ? palette.wingGold : 0x000000)
       gate.ringMaterial.emissiveIntensity = active
@@ -876,6 +878,7 @@ export function createFlightSandbox(
     flight: FlightState,
     simulationSeconds: number,
     fixedDt: number,
+    skyRace: boolean,
   ): void => {
     if (passWave.visible && fixedDt > 0) {
       passWaveAgeSeconds += fixedDt
@@ -891,7 +894,7 @@ export function createFlightSandbox(
       passWave.visible = progress < 1
     }
 
-    const showBoostRings = flight.isBoosting && !reducedMotion()
+    const showBoostRings = !skyRace && flight.isBoosting && !reducedMotion()
     for (const [index, ring] of boostRings.entries()) {
       const withinBudget = index < quality.boostRingCount
       ring.visible = showBoostRings && withinBudget
@@ -916,16 +919,18 @@ export function createFlightSandbox(
     speedStreaks.visible = showSpeedStreaks
     speedStreaks.count = showSpeedStreaks ? quality.speedStreakCount : 0
     if (showSpeedStreaks) {
+      speedStreaks.material.opacity = skyRace ? .07 : GATE_VISUAL_FEEDBACK_SPEC.speedStreakOpacity
       for (let index = 0; index < speedStreaks.count; index += 1) {
         const angle = index * 2.3999632297
         const phase = (simulationSeconds * 2.8 + index * 0.381966) % 1
-        const radius = 1.4 + (index % 4) * 0.42
+        const radius = (skyRace ? 2.35 : 1.4) + (index % 4) * 0.42
         speedStreakPosition.set(
           Math.cos(angle) * radius,
           Math.sin(angle * 1.7) * (0.75 + (index % 3) * 0.28),
           1.2 + phase * 7.2,
         )
-        speedStreakScale.set(1, 1, 0.78 + phase * 1.04)
+        const width = skyRace ? .52 * Math.sin(Math.PI * phase) : 1
+        speedStreakScale.set(width, width, 0.78 + phase * 1.04)
         speedStreakMatrix.compose(
           speedStreakPosition,
           speedStreakQuaternion,
@@ -937,7 +942,10 @@ export function createFlightSandbox(
     }
   }
 
-  const updateThreads = (flight: FlightState, simulationSeconds: number): void => {
+  const updateThreads = (flight: FlightState, simulationSeconds: number, riverCourse: boolean): void => {
+    const followRiver = riverCourse && region === 'valley' && currentActiveGateIndex === 0
+    const valley = riverCourse && region === 'valley' ? openingSkyWeight(flight.position.z) : 0
+    const bright = riverCourse && (region === 'eldorado' || region === 'frost')
     const activeGate = gates[currentActiveGateIndex]
 
     if (activeGate === undefined) {
@@ -956,9 +964,17 @@ export function createFlightSandbox(
       flight.position.z,
     )
 
+    const previousGate = gates[currentActiveGateIndex - 1]
+    const approach = dragonPosition.distanceTo(activeGate.group.position)
+    const departure = previousGate ? dragonPosition.distanceTo(previousGate.group.position) : Infinity
+    const visibility = riverCourse
+      ? THREE.MathUtils.smoothstep(Math.min(approach, departure), 5, 28) : 1
     for (const thread of windThreads) {
       thread.outer.visible = true
       thread.core.visible = true
+      thread.core.material.color.set(bright
+        ? (thread.side < 0 ? '#07939e' : '#cf710e')
+        : palette[thread.side < 0 ? WIND_THREAD_VISUAL_SPEC.leftColorRole : WIND_THREAD_VISUAL_SPEC.rightColorRole])
       const start = dragonPosition
         .clone()
         .addScaledVector(forward, 3.2)
@@ -976,8 +992,12 @@ export function createFlightSandbox(
           2.2 + Math.sin(simulationSeconds * 1.6 + thread.side) * 0.65,
         )
 
+      const distance = Math.max(0, start.z - end.z)
+      const reach = Math.min(1, 78 / Math.max(1, distance))
+      const arcHeight = THREE.MathUtils.smoothstep(distance, 0, 65)
       for (let index = 0; index < THREAD_POINT_COUNT; index += 1) {
-        const t = index / (THREAD_POINT_COUNT - 1)
+        const fraction = index / (THREAD_POINT_COUNT - 1)
+        const t = fraction * THREE.MathUtils.lerp(1, reach, valley)
         const inverse = 1 - t
         const point = start
           .clone()
@@ -985,6 +1005,11 @@ export function createFlightSandbox(
           .addScaledVector(control, 2 * inverse * t)
           .addScaledVector(end, t * t)
         const offset = index * 3
+        if (followRiver) {
+          const chord = THREE.MathUtils.lerp(openingRiverX(start.z), openingRiverX(end.z), t)
+          point.x += (openingRiverX(point.z) - chord) * .58
+          point.y -= THREE.MathUtils.lerp(.95, 4.5, arcHeight) * Math.sin(t * Math.PI)
+        }
         thread.positions[offset] = point.x
         thread.positions[offset + 1] = point.y
         thread.positions[offset + 2] = point.z
@@ -1007,10 +1032,13 @@ export function createFlightSandbox(
           WORLD_UP,
           threadSegmentDirection.normalize(),
         )
+        const taper = riverCourse
+          ? (bright ? 1.46 : .93 - valley * .21) * Math.sin(Math.PI * (index + .5) / (THREAD_POINT_COUNT - 1))
+          : 1
         threadSegmentScale.set(
-          WIND_THREAD_VISUAL_SPEC.outerRadius,
+          WIND_THREAD_VISUAL_SPEC.outerRadius * taper,
           segmentLength + 0.08,
-          WIND_THREAD_VISUAL_SPEC.outerRadius,
+          WIND_THREAD_VISUAL_SPEC.outerRadius * taper,
         )
         threadSegmentMatrix.compose(
           threadSegmentMidpoint,
@@ -1019,9 +1047,9 @@ export function createFlightSandbox(
         )
         thread.outer.setMatrixAt(index, threadSegmentMatrix)
         threadSegmentScale.set(
-          WIND_THREAD_VISUAL_SPEC.coreRadius,
+          WIND_THREAD_VISUAL_SPEC.coreRadius * taper,
           segmentLength + 0.1,
-          WIND_THREAD_VISUAL_SPEC.coreRadius,
+          WIND_THREAD_VISUAL_SPEC.coreRadius * taper,
         )
         threadSegmentMatrix.compose(
           threadSegmentMidpoint,
@@ -1035,8 +1063,8 @@ export function createFlightSandbox(
       const motion = reducedMotion()
         ? 0
         : Math.sin(simulationSeconds * 2.1 + thread.side) * 0.06
-      thread.outer.material.opacity = 0.56 + motion
-      thread.core.material.opacity = 0.98 + motion * 0.28
+      thread.outer.material.opacity = riverCourse ? visibility * (.25 - .11 * valley) : .56 + motion
+      thread.core.material.opacity = riverCourse ? visibility * (.82 - .27 * valley) : .98 + motion * .28
     }
   }
 
@@ -1044,6 +1072,7 @@ export function createFlightSandbox(
     flight: FlightState,
     fixedDt: number,
     collisionFeedbackSeconds: number,
+    activeFlight: boolean,
   ): boolean => {
     lastDragonFlight = flight
     const previousWingFlapRadians = dragonPose.wingFlapRadians
@@ -1057,6 +1086,8 @@ export function createFlightSandbox(
           isBoosting: flight.isBoosting,
           collisionFeedbackSeconds,
           animationSeconds: characterAnimationSeconds,
+          activeFlight,
+          reducedMotion: reducedMotion(),
           motionProfile: activeMotionProfile,
         },
         fixedDt,
@@ -1172,6 +1203,13 @@ export function createFlightSandbox(
       : getReadyCameraFraming(window.innerWidth, window.innerHeight)
     const useReadyFraming =
       characterPreviewActive || presentation === 'ready'
+    const panorama = !characterPreviewActive && presentation === 'ready' &&
+      activeCourse[0]?.kind === 'gate' && region !== 'valley' && readyFraming.mode === 'landscape'
+    const readyFov = panorama ? 65 : readyFraming.fov
+    // A fixed horizon and lens keep banking and acceleration on the dragon.
+    const raceView = !useReadyFraming && presentation !== 'explore'
+    const portrait = THREE.MathUtils.clamp((1 - camera.aspect) / .52, 0, 1)
+    const lensGain = raceView ? 12 + 9 * portrait : 0
     getForward(flight, forward)
     getRight(flight, right)
     dragonPosition.set(
@@ -1188,7 +1226,7 @@ export function createFlightSandbox(
       targetLookPosition
         .copy(dragonPosition)
         .addScaledVector(forward, readyFraming.lookAhead)
-        .addScaledVector(WORLD_UP, readyFraming.lookHeight)
+        .addScaledVector(WORLD_UP, readyFraming.lookHeight + (panorama ? .52 : 0))
     } else {
       targetCameraPosition
         .copy(dragonPosition)
@@ -1200,17 +1238,22 @@ export function createFlightSandbox(
           (flight.speed * 2) / CAMERA_POSITION_OMEGA,
         )
       }
+      // Match the positional spring's velocity compensation during a boost.
+      // Keeping the look target at a steady distance prevents a rapid pitch change.
+      const ahead = presentation === 'race'
+        ? CAMERA_LOOK_AHEAD + (flight.speed - FLIGHT_TUNING.cruiseSpeed) * 2 / CAMERA_LOOK_OMEGA
+        : CAMERA_LOOK_AHEAD
       targetLookPosition
         .copy(dragonPosition)
-        .addScaledVector(forward, CAMERA_LOOK_AHEAD)
-        .addScaledVector(WORLD_UP, CAMERA_LOOK_HEIGHT)
+        .addScaledVector(forward, ahead)
+        .addScaledVector(WORLD_UP, CAMERA_LOOK_HEIGHT + (raceView ? .9 - portrait * .45 : 0))
     }
 
     if (!cameraInitialized) {
       cameraPosition.copy(targetCameraPosition)
       lookPosition.copy(targetLookPosition)
       camera.fov =
-        useReadyFraming ? readyFraming.fov : CAMERA_DEFAULT_FOV
+        useReadyFraming ? readyFov : CAMERA_DEFAULT_FOV + lensGain
       cameraInitialized = true
     } else if (fixedDt > 0) {
       stepCriticalSpring(
@@ -1229,6 +1272,16 @@ export function createFlightSandbox(
       )
     }
 
+    if (presentation === 'explore' || activeCourse[0]?.kind === 'gate') {
+      const ground = presentation === 'explore'
+        ? getExplorationSurfaceHeight(cameraPosition.x, cameraPosition.z)
+        : openingSurfaceHeight(cameraPosition.x, cameraPosition.z, region)
+      if (ground !== null && cameraPosition.y < ground + 1.4) {
+        cameraPosition.y = ground + 1.4
+        cameraVelocity.y = Math.max(0, cameraVelocity.y)
+      }
+    }
+
     const cameraOffset = getCollisionCameraOffset(
       collisionFeedbackSeconds,
       simulationSeconds,
@@ -1239,40 +1292,15 @@ export function createFlightSandbox(
       cameraOffset.y,
       cameraOffset.z,
     )
-    if (fixedDt > 0 && !reducedMotion() && !useReadyFraming) {
-      // Bruno Simon style dynamic camera roll & banking (gives tangible G-force)
-      const targetRoll = -flight.bankRadians * 0.28
-      const rollPullStrength = 36.0
-      const rollDamping = 6.0
-      const force = (targetRoll - cameraRoll) * rollPullStrength
-      cameraRollVelocity += force * fixedDt
-      cameraRollVelocity *= Math.exp(-rollDamping * fixedDt)
-      cameraRoll += cameraRollVelocity * fixedDt
-    } else {
-      cameraRoll = 0
-      cameraRollVelocity = 0
-    }
-
     camera.position
       .copy(cameraPosition)
       .add(cameraShakeOffset.set(cameraOffset.x, cameraOffset.y, cameraOffset.z))
 
-    if (Math.abs(cameraRoll) > 0.001) {
-      cameraViewDirection.subVectors(lookPosition, camera.position).normalize()
-      cameraDynamicUp.copy(WORLD_UP).applyAxisAngle(cameraViewDirection, cameraRoll)
-      camera.up.copy(cameraDynamicUp)
-    } else {
-      camera.up.copy(WORLD_UP)
-    }
+    camera.up.copy(WORLD_UP)
     camera.lookAt(lookPosition)
 
     if (fixedDt > 0) {
-      const targetFov =
-        useReadyFraming
-          ? readyFraming.fov
-          : flight.isBoosting && !reducedMotion()
-          ? CAMERA_BOOST_FOV
-          : CAMERA_DEFAULT_FOV
+      const targetFov = useReadyFraming ? readyFov : CAMERA_DEFAULT_FOV + lensGain
       camera.fov +=
         (targetFov - camera.fov) *
         (1 - Math.exp(-CAMERA_FOV_FOLLOW_RATE * fixedDt))
@@ -1325,6 +1353,7 @@ export function createFlightSandbox(
     for (const ring of boostRings) candidate.movementRoot.add(ring)
     candidate.movementRoot.add(speedStreaks)
     dragon = candidate
+    wake.reset()
     activeCharacterLoadout = normalizedLoadout
     activeMotionProfile = getMotionProfileForLoadout(normalizedLoadout)
     dragonPose = createDragonPoseState()
@@ -1357,10 +1386,12 @@ export function createFlightSandbox(
         flight,
         fixedDt,
         collisionFeedbackSeconds,
+        presentation === 'race' || (presentation === 'explore' && flight.speed > 0),
       )
       updateGates(activeGateIndex, simulationSeconds)
-      updateEffects(flight, simulationSeconds, fixedDt)
-      updateThreads(flight, simulationSeconds)
+      const riverCourse = presentation !== 'explore' && activeCourse[0]?.kind === 'gate'
+      updateEffects(flight, simulationSeconds, fixedDt, riverCourse)
+      updateThreads(flight, simulationSeconds, riverCourse)
       updateCamera(
         flight,
         simulationSeconds,
@@ -1368,7 +1399,13 @@ export function createFlightSandbox(
         collisionFeedbackSeconds,
         presentation,
       )
-      world.update(simulationSeconds)
+      if (presentation === 'race' && !reducedMotion() && quality.speedStreakCount > 0) {
+        const load = flight.isBoosting ? 1 : .84 * THREE.MathUtils.smoothstep(Math.abs(flight.bankRadians), .13, .44)
+        wake.update(dragon, camera.position, load, fixedDt)
+      } else {
+        wake.reset()
+      }
+      world.update(simulationSeconds, presentation === 'explore', riverCourse, reducedMotion(), region)
       return { wingDownstrokeStarted }
     },
     updateGhost: updateGhostDragon,
@@ -1379,7 +1416,7 @@ export function createFlightSandbox(
         return
       }
 
-      if (reducedMotion()) {
+      if ('updateWind' in passedGate || reducedMotion()) {
         passWaveAgeSeconds = GATE_PASS_WAVE_SECONDS
         passWaveMaterial.opacity = 0
         passWave.visible = false
@@ -1423,6 +1460,7 @@ export function createFlightSandbox(
     },
     resetCamera: () => {
       cameraInitialized = false
+      wake.reset()
       cameraVelocity.set(0, 0, 0)
       lookVelocity.set(0, 0, 0)
     },
@@ -1435,6 +1473,10 @@ export function createFlightSandbox(
     },
     setCharacterLoadout,
     setCourse,
+    setRegion: next => {
+      region = next
+      cameraInitialized = false
+    },
     setVolcanicReaction: (intensity) => {
       volcanicReactionIntensity = Number.isFinite(intensity)
         ? Math.min(1, Math.max(0, intensity))
@@ -1460,6 +1502,9 @@ export function createFlightSandbox(
       if (disposed) return
       disposed = true
       characterLoadRequestId += 1
+      wake.mesh.removeFromParent()
+      wake.mesh.material.dispose()
+      wake.mesh.geometry.dispose()
       scene.remove(dragon.movementRoot)
       dragon.dispose()
       if (ghostDragon !== null) {
@@ -1513,9 +1558,9 @@ export function createFlightSandbox(
               gateProjectedDiameterCss: lastGateProjectedDiameterCss,
               gatePassWaveActive: passWave.visible,
               gatePulseScale: activeGate?.group.scale.x ?? 1,
-              gateHaloOpacity: activeGate?.haloMaterial.opacity ?? 0,
+              gateHaloOpacity: activeGate && 'haloMaterial' in activeGate ? activeGate.haloMaterial.opacity : 0,
               gateApproachHaloOpacity:
-                activeGate?.approachHalo.material.opacity ?? 0,
+                activeGate && 'approachHalo' in activeGate ? activeGate.approachHalo.material.opacity : 0,
               boostRingCount: quality.boostRingCount,
               boostRingsVisible: boostRings.some((ring) => ring.visible),
               speedStreakCount: quality.speedStreakCount,

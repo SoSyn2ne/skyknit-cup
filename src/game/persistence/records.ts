@@ -1,4 +1,6 @@
 import type { Vec3Value } from '../flight/flightModel'
+import { getAirwaySite, type AirwaySiteId } from '../world/airwayAtlas'
+import { isRegionalActivityId, type RegionalActivityId } from '../world/regionalActivities'
 import {
   EMPTY_ADVENTURE_PROGRESS,
   cloneAdventureProgress,
@@ -73,6 +75,11 @@ export interface SkyLeagueGhosts {
 }
 
 export interface ExplorationProgress {
+  readonly airway?: {
+    readonly visitedIds: readonly AirwaySiteId[]
+    readonly destinationId: AirwaySiteId | null
+    readonly completedActivities?: readonly RegionalActivityId[]
+  }
   readonly position: Vec3Value
   readonly headingRadians: number
   readonly movement: 'airborne' | 'landed'
@@ -566,7 +573,17 @@ function parseExploration(
         ]
       : defaults.traversedWindZoneIds
 
+  const airway = 'airway' in value && isObjectRecord(value.airway) ? value.airway : null
+  const visitedIds = Array.isArray(airway?.visitedIds)
+    ? [...new Set(airway.visitedIds.filter(isAirwaySiteId))] : []
+  const destinationId = isAirwaySiteId(airway?.destinationId) ? airway.destinationId : null
+  const completed = Array.isArray(airway?.completedActivities)
+    ? [...new Set(airway.completedActivities.filter(isRegionalActivityId))] : []
+
   return {
+    ...(visitedIds.length || destinationId || completed.length ? {
+      airway: { visitedIds, destinationId, ...(completed.length ? {completedActivities:completed} : {}) },
+    } : {}),
     position,
     headingRadians,
     movement,
@@ -588,6 +605,10 @@ function arrayMatches(
   )
 }
 
+function isAirwaySiteId(value: unknown): value is AirwaySiteId {
+  return typeof value === 'string' && getAirwaySite(value) !== null
+}
+
 function hasCanonicalExplorationDiscoveries(
   value: unknown,
   exploration: ExplorationProgress,
@@ -603,7 +624,11 @@ function hasCanonicalExplorationDiscoveries(
       : undefined
   return (
     arrayMatches(landmarks, exploration.discoveredLandmarkIds) &&
-    arrayMatches(windZones, exploration.traversedWindZoneIds)
+    arrayMatches(windZones, exploration.traversedWindZoneIds) &&
+    (!('airway' in value) || (isObjectRecord(value.airway) && exploration.airway !== undefined &&
+      arrayMatches(value.airway.visitedIds, exploration.airway.visitedIds) &&
+      value.airway.destinationId === exploration.airway.destinationId &&
+      (!('completedActivities' in value.airway) || arrayMatches(value.airway.completedActivities, exploration.airway.completedActivities ?? []))))
   )
 }
 
@@ -819,6 +844,11 @@ function isValidSettings(settings: GameSettings): boolean {
     exploration.discoveredLandmarkIds.every(isExplorationLandmarkId) &&
     Array.isArray(exploration.traversedWindZoneIds) &&
     exploration.traversedWindZoneIds.every(isExplorationWindZoneId) &&
+    (exploration.airway === undefined || (isObjectRecord(exploration.airway) &&
+      Array.isArray(exploration.airway.visitedIds) && exploration.airway.visitedIds.every(isAirwaySiteId) &&
+      (exploration.airway.completedActivities === undefined || (Array.isArray(exploration.airway.completedActivities) &&
+        exploration.airway.completedActivities.every(isRegionalActivityId))) &&
+      (exploration.airway.destinationId === null || isAirwaySiteId(exploration.airway.destinationId)))) &&
     (exploration.destinationRegionId === null ||
       isOpenWorldRegionId(exploration.destinationRegionId))
   )

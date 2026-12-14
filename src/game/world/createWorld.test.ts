@@ -22,6 +22,42 @@ const desktopSignals = {
 }
 
 describe('RC7 world quality layers', () => {
+  it('switches the landscape and restores the original course after exploration', () => {
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera()
+    const world = createWorld(scene, camera, palette, resolveRenderQuality({
+      preference: 'low', ...desktopSignals,
+    }))
+    const names = ['eldorado', 'fjord', 'forest', 'ash', 'frost', 'OpeningRiverValley']
+    const active = () => names.filter(name => scene.getObjectByName(name)?.visible)
+    for (const id of ['eldorado','fjord','forest','ash','frost'] as const) {
+      world.update(1, false, true, false, id)
+      expect(active()).toEqual([id])
+    }
+    world.update(2, true, false, false, 'frost')
+    expect(active()).toEqual([])
+    world.update(3, false, true)
+    expect(active()).toEqual(['OpeningRiverValley'])
+    world.update(4, false, false, false, 'fjord')
+    expect(active()).toEqual([])
+  })
+
+  it('restores the normal sky when switching courses beyond the first bend', () => {
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera()
+    const world = createWorld(scene, camera, palette, resolveRenderQuality({
+      preference: 'high', ...desktopSignals,
+    }))
+    camera.position.set(440, 35, -700)
+    world.update(1, false, true)
+    const deck = scene.getObjectByName('M7_LowerCloudDeck')
+    expect(deck?.visible).toBe(false)
+    expect((scene.fog as THREE.FogExp2).density).toBeGreaterThan(.001)
+    world.update(2, false, false)
+    expect(deck?.visible).toBe(true)
+    expect((scene.fog as THREE.FogExp2).density).toBeLessThan(.001)
+  })
+
   it('enables a bounded dawn shadow and atmosphere budget only on high', () => {
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera()

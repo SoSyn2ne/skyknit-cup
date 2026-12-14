@@ -90,12 +90,12 @@ function showRendererFailure(
   const title = document.createElement('h1')
   title.id = 'renderer-failure-title'
   title.textContent = contextWasLost
-    ? '하늘과의 연결이 끊겼어요'
-    : '하늘을 불러오지 못했어요'
+    ? '그래픽 연결이 끊겼습니다'
+    : '게임 화면을 불러올 수 없습니다'
 
   const detail = document.createElement('p')
   detail.textContent = contextWasLost
-    ? '그래픽 연결을 다시 준비하면 같은 화면에서 계속 시작할 수 있습니다.'
+    ? '다시 시도하면 이전 화면으로 돌아갑니다.'
     : '브라우저의 그래픽 가속 상태를 확인한 뒤 다시 시도해 주세요.'
 
   const retry = document.createElement('button')

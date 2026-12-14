@@ -70,7 +70,8 @@
   touch-action: manipulation;
 }
 
-.adventure-hud button:focus-visible {
+.adventure-hud button:focus-visible,
+.adventure-hud__village:focus-visible {
   outline: 3px solid var(--active);
   outline-offset: 3px;
 }
@@ -118,7 +119,6 @@
   word-break: keep-all;
 }
 
-.adventure-hud__intro-actions,
 .adventure-hud__toolbar,
 .adventure-hud__routes,
 .adventure-hud__rewards-heading,
@@ -129,17 +129,35 @@
 }
 
 .adventure-hud__intro-actions {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 8px;
   margin-top: 16px;
+}
+
+.adventure-hud__intro-actions .adventure-hud__primary {
+  grid-column: 1 / -1;
+}
+
+.adventure-hud__village {
+  display: inline-flex;
+  pointer-events: auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cloud) 10%, var(--ink));
+  color: var(--cloud);
+  font-size: .8125rem;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .adventure-hud .adventure-hud__primary,
 .adventure-hud .adventure-hud__interact {
   color: var(--ink);
   background: var(--active);
-}
-
-.adventure-hud__primary {
-  flex: 1;
 }
 
 .adventure-hud__input-hint {
@@ -276,9 +294,10 @@
 }
 
 .adventure-hud__reward-condition {
-  display: block;
   margin-top: 4px;
 }
+
+.adventure-hud__reward-condition:not([hidden]) { display: block; }
 
 @media (max-width: 600px) and (orientation: portrait) {
   .adventure-hud__intro {

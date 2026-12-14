@@ -9,6 +9,11 @@ import {
 } from './openWorldRegions'
 
 describe('small open-world regions', () => {
+  it('attributes the borderland kiln to the volcanic district from its landing deck', () => {
+    const station = {x:151,y:34,z:-750}
+    expect(getCurrentRegion(station)?.id).toBe('volcanic-archipelago')
+    expect(getDiscoveredRegionIds(station,[])).toEqual(['volcanic-archipelago'])
+  })
   it('defines four distinct regions with landing pads', () => {
     expect(OPEN_WORLD_REGIONS.map((region) => region.id)).toEqual([
       'festival-hub',
@@ -27,7 +32,7 @@ describe('small open-world regions', () => {
       (region) => region.id === 'volcanic-archipelago',
     )
     expect(volcanicRegion).toMatchObject({
-      name: '태양의 심장 · 용암 군도',
+      name: '화산섬',
       center: { x: -240, y: 28, z: -820 },
       visualTheme: 'volcanic',
     })

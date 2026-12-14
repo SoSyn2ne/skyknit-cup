@@ -1,0 +1,129 @@
+.exploration-hud__map.airway-atlas {
+  --chart-sea: color-mix(in srgb, var(--ink) 86%, var(--sky-zenith));
+  --chart-land: color-mix(in srgb, var(--sky-zenith) 64%, var(--ink));
+  --atlas-rule: color-mix(in srgb, var(--ink) 16%, var(--cloud));
+  inset: max(70px, calc(env(safe-area-inset-top) + 56px)) max(16px, env(safe-area-inset-right)) auto;
+  width: min(850px, calc(100% - 32px));
+  height: min(634px, calc(100% - max(70px, calc(env(safe-area-inset-top) + 56px)) - max(16px, env(safe-area-inset-bottom))));
+  margin-inline: auto;
+  padding: 0;
+  transform: none;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9px;
+  background: var(--cloud);
+  color: var(--ink);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.airway-atlas > header, .airway-atlas > footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 18px;
+}
+.airway-atlas > header { justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--atlas-rule); }
+.airway-atlas > header h2 { font-size: 1.17rem; letter-spacing: -.035em; }
+.exploration-hud__map.airway-atlas button { margin: 0; border: 0; color: var(--ink); background: transparent; }
+.exploration-hud__map.airway-atlas button:focus-visible { outline: 2px solid var(--sky-zenith); outline-offset: -3px; }
+.exploration-hud__map.airway-atlas .airway-atlas__close { width: 44px; padding: 0; font-size: 23px; font-weight: 400; }
+.airway-atlas__body { min-height: 0; display: grid; grid-template-columns: minmax(0,1.3fr) minmax(220px,1fr); }
+.airway-atlas__chart {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  margin: 0;
+  min-height: 0;
+  background: var(--chart-sea);
+  color: var(--cloud);
+  overflow: hidden;
+}
+.airway-atlas__chart > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.airway-atlas__grid { fill: none; stroke: var(--sky-haze); stroke-opacity: .11; stroke-width: 2; }
+.airway-atlas__estuary {
+  fill: color-mix(in srgb, var(--sky-zenith) 27%, var(--chart-sea));
+  stroke: color-mix(in srgb, var(--sky-haze) 34%, var(--chart-sea)); stroke-width: .8; vector-effect: non-scaling-stroke;
+}
+.airway-atlas__highlands { fill: color-mix(in srgb, var(--sky-haze) 13%, var(--chart-sea)); }
+.airway-atlas__coast { fill: var(--chart-land); stroke: var(--sky-haze); stroke-opacity: .52; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.airway-atlas__pin { fill: var(--chart-sea); stroke: var(--cloud); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.airway-atlas__pin[data-visited='true'] { fill: var(--cloud); }
+.airway-atlas__course, .airway-atlas__ring { fill: none; stroke: var(--active); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.airway-atlas__course { stroke-dasharray: 4 4; }
+.airway-atlas__player { fill: var(--active); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+.airway-atlas__region-name {
+  text-anchor: middle; fill: var(--cloud); font-size: 11px; font-weight: 600;
+  paint-order: stroke; stroke: var(--chart-sea); stroke-width: 3px;
+}
+.airway-atlas__scale { fill: none; stroke: var(--sky-haze); stroke-width: 1; }
+.airway-atlas__scale-label { fill: var(--sky-haze); font-size: 9px; }
+.airway-atlas__north { position: absolute; top: 12px; left: 16px; color: var(--sky-haze); font-size: 11px; font-weight: 700; }
+.airway-atlas__chart figcaption {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 9px 16px; font-size: .72rem; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--chart-sea) 85%, var(--ink));
+}
+.airway-atlas__position-key::before { content: '▴'; color: var(--active); margin-right: 6px; }
+.airway-atlas__directory { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.airway-atlas__directory section { padding: 3px 10px 9px; }
+.airway-atlas__directory section + section { border-top: 1px solid var(--atlas-rule); }
+.exploration-hud__map.airway-atlas .exploration-hud__region-button {
+  padding: 4px 9px; text-align: left; border-radius: 0; font-size: .91rem; letter-spacing: -.025em;
+}
+.airway-atlas .exploration-hud__region-button::after { font-size: .65rem; color: var(--rock); font-weight: 400; }
+.exploration-hud__map.airway-atlas .airway-atlas__site {
+  display: grid; grid-template-columns: 20px 1fr 15px; gap: 9px; align-items: center; width: 100%;
+  padding: 5px 10px; border-radius: 4px; text-align: left; font-size: .82rem; font-weight: 500;
+}
+.airway-atlas__site svg { width: 18px; height: 18px; fill: none; stroke: var(--rock); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.airway-atlas__mark { justify-self: center; width: 5px; height: 5px; border: 1px solid var(--rock); border-radius: 50%; }
+.airway-atlas__site[data-visited='true'] .airway-atlas__mark { background: var(--rock); }
+.airway-atlas__activity { display: block; color: var(--rock); font-size: .69rem; font-weight: 400; margin-top: 2px; }
+.exploration-hud__map.airway-atlas button:hover { background: var(--atlas-rule); }
+.exploration-hud__map.airway-atlas [aria-pressed='true'] { background: color-mix(in srgb, var(--active) 48%, var(--cloud)); }
+.airway-atlas > footer { flex-wrap: wrap; gap: 0 8px; padding-block: 6px; border-top: 1px solid var(--atlas-rule); }
+.exploration-hud__map.airway-atlas .exploration-hud__festival-progress {
+  flex: 1 1 250px; margin: 0; padding: 0; background: transparent; color: var(--rock); font-size: .75rem; white-space: pre-line; word-break: keep-all;
+}
+.exploration-hud__map.airway-atlas footer button { width: auto; padding: 0 8px; font-size: .75rem; }
+.exploration-hud__map.airway-atlas footer .exploration-hud__return {
+  margin-left: auto;
+  padding-inline: 14px;
+  background: var(--ink);
+  color: var(--cloud);
+}
+.exploration-hud__map.airway-atlas footer button:hover { text-decoration: underline; }
+.exploration-hud__destination[data-airway-guidance] {
+  display: grid; grid-template-columns: auto 1fr; align-items: baseline;
+  width: max-content; max-width: min(420px, calc(100% - 24px)); white-space: normal;
+}
+.exploration-hud__destination[data-airway-guidance] > span[hidden] + span { grid-column: 1 / -1; }
+.airway-guidance__hint { grid-column: 1 / -1; color: var(--sky-haze); font-size: .71rem; }
+@media (pointer: coarse) and (orientation: landscape) {
+  .exploration-hud:has([data-airway-guidance]:not([hidden])) .exploration-hud__context {
+    inset: auto max(18px, env(safe-area-inset-right)) max(94px, calc(env(safe-area-inset-bottom) + 80px)) auto;
+    transform: none;
+  }
+}
+@media (max-width: 580px) and (orientation: portrait) {
+  .exploration-hud__map.airway-atlas {
+    inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    width: auto;
+  }
+  .airway-atlas > header { min-height: 46px; }
+  .airway-atlas > header, .airway-atlas > footer { padding-inline: 12px; }
+  .airway-atlas__body { grid-template-columns: 1fr; grid-template-rows: minmax(116px,.95fr) minmax(108px,1fr); }
+  .airway-atlas__chart figcaption { position: absolute; inset: auto 0 0; background: transparent; padding: 4px 9px; }
+  .airway-atlas__chart { display: block; }
+  .airway-atlas__chart > svg { padding-block: 3px 11px; }
+  .airway-atlas__directory section { padding: 2px 9px 6px; }
+  .airway-atlas > footer { gap: 0; }
+  .exploration-hud__map.airway-atlas footer .exploration-hud__festival-progress { flex-basis: 100%; }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .exploration-hud__map.airway-atlas { top: max(62px, env(safe-area-inset-top)); height: calc(100% - 68px); }
+  .airway-atlas > header { min-height: 44px; }
+  .airway-atlas__chart figcaption { position: absolute; inset: auto 0 0; padding: 4px 12px; background: transparent; }
+  .airway-atlas__chart { display: block; }
+}

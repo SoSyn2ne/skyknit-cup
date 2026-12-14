@@ -9,13 +9,30 @@ import {
   formatFestivalDiscoveryNotice,
   formatFestivalJourneyLine,
   formatFestivalMapProgress,
+  getAirwayApproachHint,
   getExploreCollectibleLabel,
   getExploreContextLabel,
   resolveCoinLeagueRegionId,
 } from './ExplorationHud'
 import type { FestivalJourneyObjectiveId } from '../world/festivalHubActivities'
+import { getAirwaySite } from '../world/airwayAtlas'
 
 describe('exploration HUD formatting', () => {
+  it('shows the climb over the village and the arch approach beyond the east crest', () => {
+    const village = getAirwaySite('windmill-village')!
+    const bridge = getAirwaySite('ribbon-viaduct')!
+    const guidanceAt = (x: number, notice: string | null) => {
+      const position = { x, y: 36, z: -596 }
+      const distance = Math.hypot(bridge.position.x-x,bridge.position.z-position.z)
+      return getAirwayApproachHint(bridge,{ position, notice },distance)
+    }
+    expect(guidanceAt(497,village.reaction)).toBe('광장에서 고도를 높여 동쪽 절벽을 넘으세요')
+    expect(guidanceAt(547,null)).toBe('광장에서 고도를 높여 동쪽 절벽을 넘으세요')
+    expect(guidanceAt(548,village.reaction)).toBe(bridge.hint)
+    expect(guidanceAt(596,bridge.reaction)).toBe(bridge.reaction)
+    expect(guidanceAt(350,null)).toBe('')
+  })
+
   it('formats short and long destination distances compactly', () => {
     expect(formatExploreDistance(87.8)).toBe('88 m')
     expect(formatExploreDistance(1_420)).toBe('1.4 km')
@@ -31,7 +48,7 @@ describe('exploration HUD formatting', () => {
         true,
         'volcanic-archipelago',
       ),
-    ).toBe('태양의 심장 · 냉각 봉인 도전')
+    ).toBe('화산섬 레이스')
     expect(getExploreContextLabel(false, 'landed', true)).toBe('이륙')
     expect(getExploreContextLabel(false, 'airborne', true)).toBe('착륙')
     expect(getExploreContextLabel(false, 'airborne', false)).toBeNull()
@@ -66,7 +83,7 @@ describe('exploration HUD formatting', () => {
         isNewBest: false,
         inserted: true,
       }),
-    ).toBe('지역 2위 · 은메달 · 잠시 후 다시 도전할 수 있어요')
+    ).toBe('지역 2위 · 은메달 · 잠시 후 재도전 가능')
     expect(
       formatCoinLeagueResult({
         rank: null,
@@ -74,7 +91,7 @@ describe('exploration HUD formatting', () => {
         isNewBest: false,
         inserted: false,
       }),
-    ).toBe('지역 Top 10 밖 · 잠시 후 다시 도전할 수 있어요')
+    ).toBe('지역 10위 밖 · 잠시 후 재도전 가능')
   })
 
   it('keeps the current-region board available while idle and pins an active course', () => {
@@ -86,12 +103,12 @@ describe('exploration HUD formatting', () => {
   })
 
   it.each([
-    ['landmarks', 1, 2, '여정 1/5 · 다음: 랜드마크 2/4 발견'],
-    ['wind-zones', 2, 1, '여정 2/5 · 다음: 상승기류 1/3 통과'],
-    ['secret', 2, 3, '여정 2/5 · 다음: 비밀 장소 찾기'],
-    ['coin-run', 3, 3, '여정 3/5 · 다음: 하늘동전 기록 남기기'],
-    ['race-mission', 4, 3, '여정 4/5 · 다음: 아치 레이스 완주'],
-    [null, 5, 3, '여정 5/5 · 축제 여정 완료'],
+    ['landmarks', 1, 2, '축제섬 1/5 · 명소 2/4'],
+    ['wind-zones', 2, 1, '축제섬 2/5 · 상승기류 1/3'],
+    ['secret', 2, 3, '축제섬 2/5 · 숨은 장소 찾기'],
+    ['coin-run', 3, 3, '축제섬 3/5 · 동전 모으기 완주'],
+    ['race-mission', 4, 3, '축제섬 4/5 · 레이스 완주'],
+    [null, 5, 3, '축제섬 5/5 · 모든 목표 달성'],
   ] as const)(
     'formats the %s festival objective compactly',
     (nextObjectiveId, completedSteps, windZoneCount, expected) => {
@@ -120,7 +137,7 @@ describe('exploration HUD formatting', () => {
         windZoneCount: 0,
         secretDiscovered: true,
       }),
-    ).toBe('여정 1/5 · 다음: 랜드마크 0/4 발견')
+    ).toBe('축제섬 1/5 · 명소 0/4')
   })
 
   it('replaces the festival journey objective with volcanic seal guidance', () => {
@@ -135,10 +152,10 @@ describe('exploration HUD formatting', () => {
     } as const
 
     expect(formatExploreJourneyLine('volcanic-archipelago', journey)).toBe(
-      '태양의 심장 · 냉각 봉인 3개를 깨우고 분화 전에 탈출하세요',
+      '화산섬 · 냉각 장치 세 곳을 지나 탈출하세요',
     )
     expect(formatExploreJourneyLine('festival-hub', journey)).toBe(
-      '여정 4/5 · 다음: 아치 레이스 완주',
+      '축제섬 4/5 · 레이스 완주',
     )
   })
 
@@ -158,7 +175,7 @@ describe('exploration HUD formatting', () => {
         'golden-knot',
       ),
     ).toBe(
-      '축제 여정 · 랜드마크 3/4 · 상승기류 1/3 · 비밀 발견 · 동전 최고 1:05.432 · 선택 미션 황금 하늘매듭 · 왕관 레이스 아치에서 도전',
+      '축제섬 · 명소 3/4 · 상승기류 1/3 · 숨은 장소 발견 · 동전 1:05.432 · 타임 어택 · 축제섬 출발점',
     )
     expect(
       formatFestivalMapProgress(
@@ -175,7 +192,7 @@ describe('exploration HUD formatting', () => {
         'first-skyknot',
       ),
     ).toContain(
-      '비밀 미발견 · 동전 최고 미기록 · 선택 미션 첫 하늘매듭 · 왕관 레이스 아치에서 도전',
+      '숨은 장소 미발견 · 동전 기록 없음 · 기본 레이스 · 축제섬 출발점',
     )
   })
 
@@ -194,8 +211,8 @@ describe('exploration HUD formatting', () => {
       'golden-knot',
     )
 
-    expect(progress).toContain('선택 미션 황금 하늘매듭')
-    expect(progress).toContain('왕관 레이스 아치에서 도전')
+    expect(progress).toContain('타임 어택')
+    expect(progress).toContain('축제섬 출발점')
   })
 
   it('adds the volcanic crystal record and selected mission to map progress', () => {
@@ -216,16 +233,16 @@ describe('exploration HUD formatting', () => {
       'heart-of-sun',
     )
 
-    expect(progress).toContain('축제 여정 · 랜드마크 4/4')
-    expect(progress).toContain('용암 군도 · 냉각 수정 최고 0:42.345')
-    expect(progress).toContain('선택 미션 태양의 심장')
-    expect(progress).toContain('태양의 심장 봉인 비콘에서 도전')
+    expect(progress).toContain('축제섬 · 명소 4/4')
+    expect(progress).toContain('화산섬 · 냉각 수정 0:42.345')
+    expect(progress).toContain('화산섬 탈출')
+    expect(progress).toContain('화산섬 출발점')
   })
 
   it.each([
     [
       { newLandmarkIds: ['dawnwing-airfield'], newWindZoneIds: [] },
-      '랜드마크 발견 · 새벽날개 비행장',
+      '명소 발견 · 해안 비행장',
     ],
     [
       { newLandmarkIds: ['whispering-grotto'], newWindZoneIds: [] },
@@ -240,7 +257,7 @@ describe('exploration HUD formatting', () => {
         newLandmarkIds: ['dawnwing-airfield'],
         newWindZoneIds: ['harbor-lift'],
       },
-      '새 발견 2개 · 새벽날개 비행장, 항구 상승류',
+      '새 발견 2개 · 해안 비행장, 항구 상승류',
     ],
     [{ newLandmarkIds: [], newWindZoneIds: [] }, null],
   ] as const)('formats festival discovery notice %#', (step, expected) => {

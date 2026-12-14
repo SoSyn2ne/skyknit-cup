@@ -10,6 +10,25 @@ export interface ExplorationObstacleResolution {
   readonly obstacleId: string | null
 }
 
+export function resolveGroundClearance(
+  state: ExplorationFlightState,
+  previous: Vec3Value,
+  clearance: number,
+  heightAt: (x: number, z: number) => number | null,
+): ExplorationFlightState {
+  const next = state.flight.position
+  const ground = heightAt(next.x, next.z)
+  if (state.movement !== 'airborne' || ground === null || next.y >= ground + clearance) return state
+  const floor = ground + clearance
+  const travel = Math.hypot(next.x - previous.x, next.z - previous.z)
+  // Glide over a gentle grade. At a cliff the dragon can turn or climb in place.
+  const blocked = floor - previous.y > travel * .85 + .03
+  const position = blocked
+    ? { x: previous.x, z: previous.z, y: Math.max(next.y, previous.y, (heightAt(previous.x, previous.z) ?? -Infinity) + clearance) }
+    : { ...next, y: floor }
+  return { ...state, flight: { ...state.flight, position, isBoosting: false } }
+}
+
 export function resolveExplorationObstacleCollision(
   state: ExplorationFlightState,
   previousPosition: Vec3Value,

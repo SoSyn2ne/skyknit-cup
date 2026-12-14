@@ -15,7 +15,7 @@ test.describe('touch controls', () => {
   }, testInfo) => {
     await expect(page.locator('[data-touch-control]')).toHaveCount(4)
     await expect(page.locator('[data-touch-control]:visible')).toHaveCount(0)
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
     await expect(page.locator('.race-hud')).toHaveAttribute(
       'data-phase',
       'racing',
@@ -62,7 +62,7 @@ test.describe('touch controls', () => {
   }) => {
     const joystick = page.locator('[data-touch-role="joystick"]')
     await expect(joystick).toBeHidden()
-    const start = page.getByRole('button', { name: '비행 시작' })
+    const start = page.getByRole('button', { name: '레이스 시작' })
     await expect(start).toBeVisible()
 
     await start.tap()

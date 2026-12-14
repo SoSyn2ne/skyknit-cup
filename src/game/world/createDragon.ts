@@ -64,6 +64,7 @@ export type VolcanicReactionRole = 'body' | 'membrane'
 export interface DragonVisual {
   readonly movementRoot: THREE.Group
   readonly ready: Promise<'fallback' | 'glb'>
+  readWingTips(left: THREE.Vector3, right: THREE.Vector3): boolean
   update(
     flight: FlightState,
     pose: DragonPoseState,
@@ -83,6 +84,9 @@ interface RigParts {
   readonly tail: readonly THREE.Object3D[]
   readonly jaw: THREE.Object3D | null
   readonly eyes: readonly THREE.Object3D[]
+  readonly flexibleWings: readonly [readonly THREE.Mesh[], readonly THREE.Mesh[]]
+  readonly hindLegs: readonly THREE.Object3D[]
+  readonly foreLegs: readonly THREE.Object3D[]
   readonly materialStates: readonly MaterialState[]
 }
 
@@ -571,12 +575,82 @@ function createFallbackDragon(
       tail: [tailMesh],
       jaw: null,
       eyes: [],
+      flexibleWings: [[], []],
+      hindLegs: [],
+      foreLegs: [],
       materialStates: captureMaterialStates(root),
     },
   }
 }
 
-function collectRig(scene: THREE.Object3D): RigParts | null {
+/** The Blender membrane and its finger spars share a rigid shoulder pivot.
+ * A relative shape bends the outer span without opening seams between them. */
+function prepareWingFlex(wing: THREE.Object3D, side: number): THREE.Mesh[] {
+  const meshes: THREE.Mesh[] = []
+  wing.traverse(object => {
+    if (object instanceof THREE.Mesh && !object.geometry.morphAttributes.position) meshes.push(object)
+  })
+  let span = 0
+  for (const { geometry } of meshes) {
+    geometry.computeBoundingBox()
+    const box = geometry.boundingBox
+    if (box) span = Math.max(span, side < 0 ? -box.min.x : box.max.x)
+  }
+  if (span < .5) return []
+  for (const mesh of meshes) {
+    const geometry = mesh.geometry
+    const position = geometry.getAttribute('position')
+    const normal = geometry.getAttribute('normal')
+    const offsets = new Float32Array(position.count * 3)
+    const normals = normal ? new Float32Array(position.count * 3) : null
+    const bent = new THREE.Vector3()
+    for (let i = 0; i < position.count; i++) {
+      const t = THREE.MathUtils.clamp((side * position.getX(i) / span - .30) / .70, 0, 1)
+      offsets[i * 3 + 1] = span * .19 * t * t
+      offsets[i * 3 + 2] = span * .055 * t * t
+      if (normal && normals) {
+        bent.fromBufferAttribute(normal, i)
+        bent.x -= side * t / .70 * (.38 * bent.y + .11 * bent.z)
+        bent.normalize()
+        normals[i * 3] = bent.x - normal.getX(i)
+        normals[i * 3 + 1] = bent.y - normal.getY(i)
+        normals[i * 3 + 2] = bent.z - normal.getZ(i)
+      }
+    }
+    geometry.morphTargetsRelative = true
+    geometry.morphAttributes.position = [new THREE.BufferAttribute(offsets, 3)]
+    if (normals) geometry.morphAttributes.normal = [new THREE.BufferAttribute(normals, 3)]
+    mesh.updateMorphTargets()
+    geometry.computeBoundingSphere()
+    if (geometry.boundingSphere) geometry.boundingSphere.radius += span * .19
+  }
+  return meshes
+}
+
+// Find the outermost vertex once. Mesh.getVertexPosition then samples the
+// current membrane flex before we transform that vertex into world space.
+function wingTip(meshes: readonly THREE.Mesh[], side: number) {
+  let best: THREE.Mesh | undefined
+  let index = 0, span = 0
+  for (const mesh of meshes) {
+    const positions = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < positions.count; i++) {
+      const x = side * positions.getX(i)
+      if (x <= span) continue
+      span = x
+      index = i
+      best = mesh
+    }
+  }
+  if (!best) return null
+  const tip = best
+  return (point: THREE.Vector3) => {
+    tip.getVertexPosition(index, point)
+    tip.localToWorld(point)
+  }
+}
+
+function collectRig(scene: THREE.Object3D, articulate: boolean): RigParts | null {
   const bodyRoot = scene.getObjectByName('DragonRoot')
   const leftWing = scene.getObjectByName('WingRig_L')
   const rightWing = scene.getObjectByName('WingRig_R')
@@ -615,8 +689,18 @@ function collectRig(scene: THREE.Object3D): RigParts | null {
     tail,
     jaw,
     eyes,
+    flexibleWings: articulate ? [prepareWingFlex(leftWing, -1), prepareWingFlex(rightWing, 1)] : [[], []],
+    foreLegs: articulate ? collectLegs(scene, 'Fore') : [],
+    hindLegs: articulate ? collectLegs(scene, 'Hind') : [],
     materialStates: captureMaterialStates(scene),
   }
+}
+
+function collectLegs(root: THREE.Object3D, pair: string): THREE.Object3D[] {
+  return ['L', 'R'].flatMap(side => {
+    const rig = root.getObjectByName(`LegRig_${pair}_${side}`)
+    return rig ? [rig] : []
+  })
 }
 
 function disposeObject(root: THREE.Object3D): void {
@@ -706,6 +790,8 @@ export function createDragon(
   let shadowsEnabled = false
   let volcanicReactionIntensity = 0
   let loadedAsset: THREE.Object3D | null = null
+  let leftTip: ReturnType<typeof wingTip> = null
+  let rightTip: ReturnType<typeof wingTip> = null
   let fallbackDisposed = false
   const disposeFallback = (): void => {
     if (fallbackDisposed) return
@@ -758,7 +844,7 @@ export function createDragon(
         applyGhostAppearance(characterAsset, palette)
         setGhostMaterialOpacity(characterAsset, ghostOpacity)
       }
-      const loadedRig = collectRig(characterAsset)
+      const loadedRig = collectRig(characterAsset, !isGhost && character.motionProfile === 'dragon')
       if (loadedRig === null) {
         disposeObject(characterAsset)
         return 'fallback'
@@ -776,6 +862,8 @@ export function createDragon(
       loadedAsset = characterAsset
       fallback.root.visible = false
       rig = loadedRig
+      leftTip = wingTip(rig.flexibleWings[0], -1)
+      rightTip = wingTip(rig.flexibleWings[1], 1)
       source = 'glb'
       meshCount = 0
       characterAsset.traverse((object) => {
@@ -797,8 +885,15 @@ export function createDragon(
   return {
     movementRoot,
     ready,
+    readWingTips(left, right) {
+      if (!leftTip || !rightTip || disposed) return false
+      leftTip(left)
+      rightTip(right)
+      return true
+    },
     update: (flight, pose) => {
       if (disposed) return
+      const articulation = !isGhost && character.motionProfile === 'dragon' ? pose.flightArticulation : undefined
       breathScale = pose.breathScale
       blinkAmount = pose.blinkAmount
       jawOpenRadians = pose.jawOpenRadians
@@ -809,23 +904,26 @@ export function createDragon(
       )
       movementRoot.rotation.y = -flight.headingRadians
       poseRoot.rotation.x = getVisualPitchRadians(flight) + pose.recoilRadians
-      poseRoot.position.y =
+      poseRoot.position.y = articulation?.heave ??
         pose.wingFlapRadians * 0.08 * motionProfile.bodyBobScale
-      poseRoot.rotation.z =
-        pose.shoulderBankRadians * motionProfile.bankScale
+      // Bank around the chest, not the ground-level origin of the asset.
+      const lead = pose.shoulderBankRadians - pose.bodyBankRadians
+      const bank = articulation ? pose.bodyBankRadians + .38 * lead : pose.shoulderBankRadians
+      poseRoot.rotation.z = bank * motionProfile.bankScale
       poseRoot.scale.set(
         1,
         1 + (pose.breathScale - 1) * motionProfile.breathScale,
         1,
       )
-      rig.bodyRoot.rotation.z =
-        (pose.bodyBankRadians - pose.shoulderBankRadians) *
-        motionProfile.bankScale
+      rig.bodyRoot.rotation.z = articulation ? 0 : -lead * motionProfile.bankScale
       rig.bodyRoot.rotation.x =
-        pose.bodyPitchRadians * motionProfile.bodyPitchScale
+        pose.bodyPitchRadians * motionProfile.bodyPitchScale + (articulation?.delayedStroke ?? 0) * .14
       rig.head.rotation.x =
         pose.headPitchRadians * motionProfile.headPitchScale
       rig.head.rotation.y = pose.headYawRadians * motionProfile.headYawScale
+      if (!isGhost && character.motionProfile === 'dragon') {
+        rig.head.rotation.z = articulation ? -.44 * bank : 0
+      }
       if (rig.jaw !== null) {
         rig.jaw.rotation.x = pose.jawOpenRadians * motionProfile.jawScale
       }
@@ -836,12 +934,29 @@ export function createDragon(
       const wingRotation =
         pose.wingFlapRadians * motionProfile.wingFlapScale +
         pose.wingFoldRadians * motionProfile.wingFoldScale +
-        pose.boostLaunchRadians * motionProfile.wingFlapScale
+        pose.boostLaunchRadians * motionProfile.wingFlapScale + (articulation ? .13 : 0)
       const wingSpread = pose.wingSpreadRadians * motionProfile.wingSpreadScale
-      rig.leftWing.rotation.z = wingRotation
-      rig.rightWing.rotation.z = -wingRotation
+      const trim = articulation?.rollTrim ?? 0
+      const turnLoad = articulation ? Math.abs(bank) : 0
+      const stroke = wingRotation * (1 - .54 * turnLoad)
+      const roll = articulation ? trim + .52 * lead : 0
+      rig.leftWing.rotation.z = stroke + roll
+      rig.rightWing.rotation.z = -stroke + roll
       rig.leftWing.rotation.x = wingSpread
       rig.rightWing.rotation.x = wingSpread
+      if (!isGhost && character.motionProfile === 'dragon') {
+        const sweep = articulation?.sweep ?? 0
+        rig.leftWing.rotation.y = sweep + (bank > 0 ? .25 * turnLoad : 0)
+        rig.rightWing.rotation.y = -sweep - (bank < 0 ? .25 * turnLoad : 0)
+        for (const [wingIndex, meshes] of rig.flexibleWings.entries()) {
+          const flex = THREE.MathUtils.clamp((articulation?.wristFlex ?? 0) + (wingIndex ? -trim : trim), -1, 1)
+          for (const mesh of meshes) {
+            if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = flex
+          }
+        }
+        for (const leg of rig.hindLegs) leg.rotation.x = articulation?.hipPitch ?? 0
+        for (const leg of rig.foreLegs) leg.rotation.x = (articulation?.hipPitch ?? 0) * .44
+      }
 
       for (const [index, tail] of rig.tail.entries()) {
         tail.rotation.y =

@@ -1,3 +1,5 @@
+import { GAME_TITLE } from '../config'
+import { courseHints, raceRegion, regions, type RaceRegion } from '../world/raceRegion'
 import type {
   RaceLeaguePlacement,
   RaceLeagueResult,
@@ -33,6 +35,8 @@ import type { MissionSessionState } from '../missions/missionState'
 import type { MissionGrades } from '../persistence/records'
 
 export interface RaceHudView {
+  readonly region?: RaceRegion
+  readonly canReturnToFlight?: boolean
   readonly phase: RacePhase
   readonly countdownRemainingMs: number
   readonly elapsedMs: number
@@ -68,6 +72,7 @@ export interface RaceHazardWarning {
 }
 
 export interface RaceHudActions {
+  readonly selectRegion?: (region: RaceRegion) => void
   readonly start: () => void
   readonly startExplore: () => void
   readonly selectMission: (missionId: MissionId) => void
@@ -137,11 +142,11 @@ export function formatTransientNotice(
 ): string {
   switch (notice.kind) {
     case 'off-course':
-      return '코스 이탈 · 관문 복귀 준비'
+      return '코스를 벗어났습니다'
     case 'collision':
-      return '충돌 감속 · 곧 회복'
+      return '충돌로 속도가 줄었습니다'
     case 'respawn':
-      return '관문 복귀 · 기록 계속'
+      return '체크포인트로 복귀했습니다'
   }
 }
 
@@ -165,7 +170,7 @@ export function formatLeagueMedal(medal: LeagueMedal | null): string {
 export function formatLeaguePlacement(
   placement: RaceLeaguePlacement,
 ): string {
-  if (placement.rank === null) return 'Top 10 밖'
+  if (placement.rank === null) return '10위 밖'
   return [
     `${placement.rank}위`,
     formatLeagueMedal(placement.medal),
@@ -179,8 +184,8 @@ export function getRaceOnboardingSteps(
   inputDevice: InputDevice,
 ): readonly string[] {
   return inputDevice === 'touch'
-    ? ['왼쪽 스틱 방향', '오른쪽 돌풍', 'Ⅱ 일시정지']
-    : ['W/S 고도', 'A/D 회전', 'Space 돌풍', 'Esc 일시정지']
+    ? ['왼쪽 스틱으로 비행', '오른쪽 버튼으로 부스트']
+    : ['방향키 / WASD 비행', 'Space 부스트', 'Esc 일시정지']
 }
 
 export function updateCachedDom(
@@ -198,7 +203,7 @@ export function formatMissionProgress(
   attempt: MissionAttemptStats,
   checkpointCount: number,
 ): string {
-  const checkpoint = `관문 ${Math.min(
+  const checkpoint = `체크포인트 ${Math.min(
     attempt.nextCheckpointIndex,
     checkpointCount,
   )}/${checkpointCount}`
@@ -208,24 +213,24 @@ export function formatMissionProgress(
     case 'first-skyknot':
       return `${checkpoint} · ${elapsed}`
     case 'boost-mastery':
-      return `${checkpoint} · 돌풍 ${attempt.boostActivationCount}/2`
+      return `${checkpoint} · 부스트 ${attempt.boostActivationCount}/2`
     case 'no-respawn':
-      return `${checkpoint} · 돌풍 ${attempt.boostActivationCount}/2 · 리스폰 ${attempt.respawnCount}`
+      return `${checkpoint} · 부스트 ${attempt.boostActivationCount}/2 · 복귀 ${attempt.respawnCount}`
     case 'time-trial':
-      return `${elapsed} / 1:40.000 · 돌풍 ${attempt.boostActivationCount}/2 · 리스폰 ${attempt.respawnCount}`
+      return `${elapsed} / 1:40.000 · 부스트 ${attempt.boostActivationCount}/2 · 복귀 ${attempt.respawnCount}`
     case 'clean-flight':
-      return `${elapsed} / 1:40.000 · 충돌 ${attempt.collisionCount} · 리스폰 ${attempt.respawnCount} · 돌풍 ${attempt.boostActivationCount}/2`
+      return `${elapsed} / 1:40.000 · 충돌 ${attempt.collisionCount} · 복귀 ${attempt.respawnCount} · 부스트 ${attempt.boostActivationCount}/2`
     case 'golden-knot':
-      return `${elapsed} / 1:30.000 · 충돌 ${attempt.collisionCount} · 리스폰 ${attempt.respawnCount} · 돌풍 ${attempt.boostActivationCount}/4`
+      return `${elapsed} / 1:30.000 · 충돌 ${attempt.collisionCount} · 복귀 ${attempt.respawnCount} · 부스트 ${attempt.boostActivationCount}/4`
     case 'heart-of-sun': {
       const objective =
         attempt.nextCheckpointIndex < 3
-          ? `냉각 봉인 ${attempt.nextCheckpointIndex}/3`
+          ? `냉각 장치 ${attempt.nextCheckpointIndex}/3`
           : '분화 탈출'
       const remaining = formatRaceTime(
         Math.max(0, 75_000 - attempt.elapsedMs),
       )
-      return `${objective} · 남은 ${remaining} · 충돌 ${attempt.collisionCount} · 리스폰 ${attempt.respawnCount} · 돌풍 ${attempt.boostActivationCount}/2`
+      return `${objective} · 남은 ${remaining} · 충돌 ${attempt.collisionCount} · 복귀 ${attempt.respawnCount} · 부스트 ${attempt.boostActivationCount}/2`
     }
   }
 }
@@ -259,14 +264,14 @@ export function createRaceHud(
   const liveDelta = document.createElement('small')
   liveDelta.className = 'race-hud__delta'
   liveDelta.dataset.raceDelta = 'true'
-  liveDelta.setAttribute('aria-label', '비행의 메아리와 기록 차이')
-  liveDelta.textContent = '메아리 없음'
+  liveDelta.setAttribute('aria-label', '최고 기록과의 차이')
+  liveDelta.textContent = '비교 기록 없음'
   timerBlock.append(timerLabel, timer, liveDelta)
 
   const gateBlock = document.createElement('div')
   gateBlock.className = 'race-hud__metric race-hud__metric--gate'
   const gateLabel = document.createElement('span')
-  gateLabel.textContent = '바람 관문'
+  gateLabel.textContent = '체크포인트'
   const gate = document.createElement('strong')
   gate.dataset.raceCheckpoint = 'true'
   gateBlock.append(gateLabel, gate)
@@ -308,39 +313,41 @@ export function createRaceHud(
 
   const panel = document.createElement('section')
   panel.className = 'race-hud__panel'
-  const eyebrow = document.createElement('p')
-  eyebrow.className = 'race-hud__eyebrow'
-  eyebrow.textContent = 'SKYKNOT CUP'
   const title = document.createElement('h1')
   title.id = 'race-hud-title'
   panel.setAttribute('aria-labelledby', title.id)
-  const storyPrologue = createButton('서막 보기', () => {
+  const storyPrologue = createButton('프롤로그', () => {
     actions.openStoryPrologue(storyPrologue)
   })
   storyPrologue.className = 'race-hud__story-open'
   storyPrologue.dataset.storyPrologueOpen = 'true'
-  storyPrologue.setAttribute('aria-label', '첫 하늘매듭 서막 보기')
-  storyPrologue.title = '서막 · 끊어진 첫 매듭'
+  storyPrologue.setAttribute('aria-label', '프롤로그')
+  storyPrologue.title = '프롤로그'
   storyPrologue.hidden = true
   const heading = document.createElement('div')
   heading.className = 'race-hud__heading'
-  heading.append(title, storyPrologue)
+  heading.append(title)
   const detail = document.createElement('p')
   detail.className = 'race-hud__detail'
   const onboarding = document.createElement('div')
   onboarding.className = 'race-hud__onboarding'
   onboarding.dataset.raceOnboarding = 'true'
   onboarding.setAttribute('aria-label', '기본 조작')
-  const storyHook = document.createElement('p')
-  storyHook.className = 'race-hud__story-hook'
-  storyHook.textContent =
-    '끊어진 첫 매듭을 잇고, 세 군도의 새벽을 되돌리세요.'
-  storyHook.hidden = true
   const missionPicker = document.createElement('div')
   missionPicker.className = 'race-hud__mission-picker'
+  const regionSelect = document.createElement('select')
+  regionSelect.setAttribute('aria-label', '지역 선택')
+  regionSelect.id = 'race-region-select'
+  for (const [id, name] of Object.entries(regions)) {
+    const option = document.createElement('option')
+    option.value = id
+    option.textContent = name
+    regionSelect.append(option)
+  }
+  regionSelect.addEventListener('change', () => actions.selectRegion?.(raceRegion(regionSelect.value)))
   const missionLabel = document.createElement('label')
   missionLabel.htmlFor = 'race-mission-select'
-  missionLabel.textContent = '도전 미션'
+  missionLabel.textContent = '레이스 선택'
   const missionSelect = document.createElement('select')
   missionSelect.id = 'race-mission-select'
   missionSelect.dataset.missionSelect = 'true'
@@ -362,13 +369,14 @@ export function createRaceHud(
   const missionUnlockStatus = document.createElement('small')
   missionUnlockStatus.className = 'race-hud__mission-unlock-status'
   missionUnlockStatus.dataset.missionUnlockStatus = 'true'
-  const start = createButton('비행 시작', actions.start)
+  const start = createButton('레이스 시작', actions.start)
   start.className = 'race-hud__mission-start'
   start.dataset.missionStart = 'true'
-  const explore = createButton('하늘 탐험', actions.startExplore)
+  const explore = createButton('자유 비행', actions.startExplore)
   explore.className = 'race-hud__explore-start'
   explore.dataset.exploreStart = 'true'
   missionPicker.append(
+    regionSelect,
     missionLabel,
     missionSelect,
     missionObjective,
@@ -386,12 +394,12 @@ export function createRaceHud(
   settings.className = 'race-hud__settings'
   settings.setAttribute('role', 'group')
   settings.setAttribute('aria-label', '게임 설정')
-  const mute = createButton('🔊', actions.toggleMute)
+  const mute = createButton('소리 끄기', actions.toggleMute)
   mute.className = 'race-hud__mute'
   const musicVolumeLabel = document.createElement('label')
   musicVolumeLabel.className = 'race-hud__music-volume'
   const musicVolumeText = document.createElement('span')
-  musicVolumeText.textContent = 'BGM'
+  musicVolumeText.textContent = '배경 음악'
   const musicVolume = document.createElement('input')
   musicVolume.type = 'range'
   musicVolume.min = '0'
@@ -411,10 +419,10 @@ export function createRaceHud(
   const qualityLabel = document.createElement('label')
   qualityLabel.className = 'race-hud__quality'
   const qualityLabelText = document.createElement('span')
-  qualityLabelText.textContent = '화질'
+  qualityLabelText.textContent = '그래픽 품질'
   const quality = document.createElement('select')
-  quality.setAttribute('aria-label', '화질')
-  quality.title = '화질 설정'
+  quality.setAttribute('aria-label', '그래픽 품질')
+  quality.title = '그래픽 품질'
   for (const [value, label] of [
     ['auto', '자동'],
     ['low', '낮음'],
@@ -431,28 +439,38 @@ export function createRaceHud(
   const qualityStatus = document.createElement('small')
   qualityStatus.setAttribute('aria-live', 'polite')
   qualityLabel.append(qualityLabelText, quality, qualityStatus)
-  const characterWorkshop = createButton('캐릭터 꾸미기', () => {
+  const characterWorkshop = createButton('캐릭터 선택', () => {
     actions.openCharacterWorkshop(characterWorkshop)
   })
   characterWorkshop.className = 'race-hud__character-workshop'
   characterWorkshop.dataset.characterWorkshopOpen = 'true'
-  characterWorkshop.setAttribute('aria-label', '캐릭터 꾸미기')
-  characterWorkshop.title = '캐릭터 꾸미기'
+  characterWorkshop.setAttribute('aria-label', '캐릭터 선택')
+  characterWorkshop.title = '캐릭터 선택'
   characterWorkshop.hidden = true
-  settings.append(
-    mute,
-    musicVolumeLabel,
-    qualityLabel,
-    characterWorkshop,
-  )
+  const tools = document.createElement('div')
+  tools.className = 'race-hud__tools'
+  const settingsToggle = createButton('설정', () => {
+    setSettingsOpen(Boolean(settings.hidden))
+  })
+  settingsToggle.dataset.settingsToggle = 'true'
+  settings.id = 'race-settings'
+  settingsToggle.setAttribute('aria-controls', settings.id)
+  function setSettingsOpen(open: boolean): void {
+    settings.hidden = !open
+    settingsToggle.setAttribute('aria-expanded', String(open))
+    settingsToggle.textContent = open ? '설정 닫기' : '설정'
+  }
+  setSettingsOpen(false)
+  tools.append(characterWorkshop, storyPrologue, settingsToggle)
+  settings.append(mute, musicVolumeLabel, qualityLabel)
   const actionsRow = document.createElement('div')
   actionsRow.className = 'race-hud__actions'
 
   const league = document.createElement('section')
   league.className = 'race-hud__league'
   league.dataset.skyLeague = 'true'
-  league.setAttribute('aria-label', '로컬 Sky League 기록판')
-  const leagueToggle = createButton('로컬 Top 10 보기', () => {
+  league.setAttribute('aria-label', '이 기기의 순위표')
+  const leagueToggle = createButton('순위표 보기', () => {
     setLeagueExpanded(!leagueExpanded)
   })
   leagueToggle.className = 'race-hud__league-toggle'
@@ -469,7 +487,7 @@ export function createRaceHud(
   })
   raceLeagueButton.dataset.leagueCategory = 'race'
   raceLeagueButton.setAttribute('aria-pressed', 'true')
-  const missionLeagueButton = createButton('선택 미션', () => {
+  const missionLeagueButton = createButton('현재 도전', () => {
     setLeagueCategory('mission')
   })
   missionLeagueButton.dataset.leagueCategory = 'mission'
@@ -477,18 +495,21 @@ export function createRaceHud(
   leagueCategories.append(raceLeagueButton, missionLeagueButton)
   const leaderboard = document.createElement('ol')
   leaderboard.className = 'race-hud__leaderboard'
-  leaderboard.setAttribute('aria-label', '로컬 Top 10 순위')
+  leaderboard.setAttribute('aria-label', '상위 10개 기록')
   leagueContent.append(leagueCategories, leaderboard)
   league.append(leagueToggle, leagueContent)
 
-  const resume = createButton('계속 날기', actions.resume)
-  const respawn = createButton('관문에서 계속', actions.respawn)
-  const restart = createButton('처음부터', actions.restart)
-  const retry = createButton('다시 달리기', actions.retry)
-  const nextMission = createButton('다음 미션', actions.nextMission)
+  const resume = createButton('계속하기', actions.resume)
+  resume.className = 'race-hud__primary'
+  const respawn = createButton('마지막 지점에서 재개', actions.respawn)
+  const restart = createButton('다시 시작', actions.restart)
+  const retry = createButton('재도전', actions.retry)
+  retry.className = 'race-hud__primary'
+  const nextMission = createButton('다음 도전', actions.nextMission)
+  const returnToFlight = createButton('자유 비행으로', actions.startExplore)
   nextMission.dataset.nextMission = 'true'
   const chooseMission = createButton(
-    '미션 선택',
+    '레이스 선택',
     actions.returnToMissionSelection,
   )
   actionsRow.append(
@@ -498,19 +519,9 @@ export function createRaceHud(
     retry,
     nextMission,
     chooseMission,
+    returnToFlight,
   )
-  panel.append(
-    eyebrow,
-    heading,
-    detail,
-    onboarding,
-    storyHook,
-    missionPicker,
-    settings,
-    result,
-    league,
-    actionsRow,
-  )
+  panel.append(heading, detail, missionPicker, result, league, actionsRow, tools, settings, onboarding)
   root.append(
     status,
     missionTracker,
@@ -540,6 +551,7 @@ export function createRaceHud(
       retry,
       nextMission,
       chooseMission,
+      returnToFlight,
     ]) {
       button.hidden = !buttons.includes(button)
     }
@@ -550,8 +562,8 @@ export function createRaceHud(
     leagueContent.hidden = !expanded
     leagueToggle.setAttribute('aria-expanded', String(expanded))
     leagueToggle.textContent = expanded
-      ? '로컬 Top 10 닫기'
-      : '로컬 Top 10 보기'
+      ? '순위표 닫기'
+      : '순위표 보기'
   }
 
   function setLeagueCategory(category: 'race' | 'mission'): void {
@@ -620,7 +632,7 @@ export function createRaceHud(
 
         const rows: readonly [string, string][] = [
           [
-            '미션 결과',
+            '도전 결과',
             view.mission.result?.success === true ? '성공' : '실패',
           ],
           [
@@ -668,7 +680,7 @@ export function createRaceHud(
             view.leagueResult.mission !== null
           ) {
             appendResultRow(
-              '선택 미션 순위',
+              '현재 도전 순위',
               formatLeaguePlacement(view.leagueResult.mission),
               'mission',
               view.leagueResult.mission,
@@ -768,7 +780,7 @@ export function createRaceHud(
         option.disabled = !unlocked
         option.textContent = unlocked
           ? mission.name
-          : `🔒 ${mission.name} · ${requirement ?? '잠김'}`
+          : `${mission.name} · ${requirement ?? '잠김'}`
         option.title = unlocked ? mission.objective : (requirement ?? '')
       }
       root.dataset.phase = view.phase
@@ -777,10 +789,11 @@ export function createRaceHud(
         view.finalElapsedMs ?? view.elapsedMs,
       )
       liveDelta.hidden =
-        view.phase !== 'countdown' && view.phase !== 'racing'
+        (view.phase !== 'countdown' && view.phase !== 'racing') ||
+        (view.liveDeltaMs === null && view.mission.selectedMissionId === 'first-skyknot')
       liveDelta.textContent =
         view.liveDeltaMs === null
-          ? '메아리 없음'
+          ? '비교 기록 없음'
           : formatGhostDelta(view.liveDeltaMs)
       gate.textContent = `${Math.min(
         view.nextCheckpointIndex,
@@ -790,14 +803,16 @@ export function createRaceHud(
         view.mission.selectedMissionId === 'heart-of-sun'
           ? view.nextCheckpointIndex < 3
             ? '냉각 봉인'
-            : '탈출 매듭'
-          : '바람 관문'
-      status.hidden = view.phase === 'ready'
+            : '탈출 지점'
+          : '체크포인트'
+      status.hidden = view.phase !== 'racing' && view.phase !== 'countdown'
       missionTracker.hidden =
         view.phase !== 'countdown' && view.phase !== 'racing'
-      missionTrackerName.textContent = missionDefinition?.name ?? ''
+      missionTrackerName.textContent = missionDefinition.id === 'first-skyknot'
+        ? regions[view.region ?? 'valley'] : missionDefinition.name
       const displayedNotice =
         view.phase === 'racing' ? (view.transientNotice ?? null) : null
+      missionTracker.dataset.notice = String(displayedNotice !== null)
       missionTrackerProgress.textContent =
         displayedNotice === null
           ? formatMissionProgress(
@@ -856,35 +871,37 @@ export function createRaceHud(
       league.hidden = view.phase !== 'finished'
       missionPicker.hidden =
         view.phase !== 'ready' && view.phase !== 'paused'
+      regionSelect.hidden = view.phase !== 'ready' || missionDefinition.courseId !== 'skyknot'
+      regionSelect.value = view.region ?? 'valley'
       missionSelect.value = view.mission.selectedMissionId
       missionLabel.textContent =
-        view.phase === 'paused' ? '미션 변경' : '도전 미션'
-      missionObjective.textContent = missionDefinition?.objective ?? ''
-      missionBest.textContent = `최고 등급 · ${formatMissionGrade(
-        view.missionGrades[view.mission.selectedMissionId] ?? null,
-      )}`
-      missionUnlockStatus.textContent =
-        nextLockedMission === undefined
-          ? '모든 미션 해금 완료'
-          : `다음 해금 · ${nextLockedMission.name}: ${
-              getMissionLockRequirement(nextLockedMission.id) ?? ''
-            }`
+        view.phase === 'paused' ? '레이스 변경' : '레이스 선택'
+      missionObjective.textContent = missionDefinition.id === 'first-skyknot' && view.region && view.region !== 'valley'
+        ? courseHints[view.region] : missionDefinition.objective
+      const grade = view.missionGrades[view.mission.selectedMissionId]
+      missionBest.hidden = grade == null
+      missionBest.textContent = grade == null ? '' : '최고 등급 ' + formatMissionGrade(grade)
+      missionUnlockStatus.hidden = nextLockedMission === undefined
+      missionUnlockStatus.textContent = nextLockedMission
+        ? nextLockedMission.name + ' 열기 · ' + getMissionLockRequirement(nextLockedMission.id)
+        : ''
       start.hidden = view.phase !== 'ready'
       explore.hidden = view.phase !== 'ready'
       start.disabled = !unlockedMissions.has(
         view.mission.selectedMissionId,
       )
 
-      mute.textContent = view.muted ? '🔇' : '🔊'
       const muteAction = view.muted ? '소리 켜기' : '소리 끄기'
       mute.setAttribute('aria-label', muteAction)
       mute.setAttribute('aria-pressed', String(view.muted))
       mute.title = muteAction
+      mute.textContent = muteAction
       musicVolume.value = String(Math.round(view.musicVolume * 100))
       musicVolumeOutput.textContent = formatMusicVolumePercent(
         view.musicVolume,
       )
       quality.value = view.quality
+      qualityStatus.hidden = view.quality !== 'auto'
       qualityStatus.textContent = `현재 ${
         view.resolvedQuality === 'low' ? '낮음' : '높음'
       }`
@@ -892,7 +909,8 @@ export function createRaceHud(
         view.phase !== 'ready' && view.phase !== 'paused'
       storyPrologue.hidden =
         view.phase !== 'ready' && view.phase !== 'paused'
-      storyHook.hidden = view.phase !== 'ready'
+      if (phaseChanged) setSettingsOpen(false)
+      detail.hidden = view.phase !== 'finished'
       onboarding.hidden = view.phase !== 'ready'
 
       if (view.phase === 'paused' || view.phase === 'finished') {
@@ -904,49 +922,45 @@ export function createRaceHud(
       }
 
       if (view.phase === 'ready') {
-        title.textContent = '하늘매듭배'
-        detail.textContent =
-          view.inputDevice === 'touch'
-            ? '왼쪽 스틱으로 비행 · 오른쪽 버튼으로 돌풍'
-            : 'Enter 시작 · 방향키/WASD 비행 · Space/Shift 돌풍'
-        onboarding.replaceChildren(
-          ...getRaceOnboardingSteps(view.inputDevice).map((step) => {
-            const chip = document.createElement('span')
-            chip.textContent = step
-            return chip
-          }),
-        )
+        title.textContent = GAME_TITLE
+        if (phaseChanged || onboarding.dataset.device !== view.inputDevice) {
+          onboarding.dataset.device = view.inputDevice
+          onboarding.replaceChildren(
+            ...getRaceOnboardingSteps(view.inputDevice).map((step) => {
+              const hint = document.createElement('span')
+              hint.textContent = step
+              return hint
+            }),
+          )
+        }
         clearResult()
         showOnly()
       } else if (view.phase === 'paused') {
-        title.textContent = '바람길 일시정지'
-        detail.textContent = '타이머와 비행 진행이 그대로 멈췄습니다.'
-        chooseMission.textContent = '미션 변경'
+        title.textContent = '일시정지'
+        chooseMission.textContent = '레이스 변경'
         clearResult()
-        showOnly(resume, respawn, restart)
+        showOnly(resume, respawn, restart, ...(view.canReturnToFlight ? [returnToFlight] : []))
       } else if (view.phase === 'finished') {
         if (phaseChanged) {
           setLeagueCategory('race')
           setLeagueExpanded(false)
         }
-        title.textContent = '하늘매듭 완주'
+        title.textContent = view.mission.result?.success ? '완주' : '도전 실패'
         const nextMissionId =
           view.mission.result?.success === true
             ? getNextMissionId(view.mission.selectedMissionId)
             : null
-        detail.textContent =
-          view.mission.result?.success !== true
-            ? `${missionDefinition?.name ?? '미션'} 실패 · 조건을 확인하고 다시 도전하세요.`
-            : nextMissionId === null
-              ? `${missionDefinition?.name ?? '미션'} 성공 · 모든 미션을 완주했습니다.`
-              : `${missionDefinition?.name ?? '미션'} 성공 · 다음 미션이 열렸습니다.`
-        chooseMission.textContent = '미션 선택'
+        detail.textContent = view.mission.result?.success
+          ? nextMissionId === null ? '모든 도전을 마쳤습니다.' : '다음 도전이 열렸습니다.'
+          : missionDefinition.objective
+        chooseMission.textContent = '레이스 선택'
         updateResult(view)
         updateLeaderboard(view)
         showOnly(
           retry,
           ...(nextMissionId === null ? [] : [nextMission]),
           chooseMission,
+          ...(view.canReturnToFlight ? [returnToFlight] : []),
         )
       }
 

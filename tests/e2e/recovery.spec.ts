@@ -117,7 +117,7 @@ test('recovers from WebGL context loss without resetting progress', async ({
     'renderer-error',
   )
   await expect(
-    page.getByRole('heading', { name: '하늘과의 연결이 끊겼어요' }),
+    page.getByRole('heading', { name: '그래픽 연결이 끊겼습니다' }),
   ).toBeVisible()
   const retry = page.getByRole('button', { name: '다시 시도' })
   await expect(retry).toBeFocused()
@@ -167,7 +167,7 @@ test('recovers from WebGL context loss without resetting progress', async ({
     recovered?.race.elapsedMs,
   )
 
-  await page.getByRole('button', { name: '계속 날기' }).click()
+  await page.getByRole('button', { name: '계속하기' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('racing')
@@ -207,7 +207,7 @@ test('restores game BGM from the context-loss retry gesture', async ({
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop')
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.audio.bgmPlaying)
     .toBe(true)

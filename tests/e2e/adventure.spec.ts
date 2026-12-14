@@ -115,7 +115,7 @@ test('M46 can begin after choosing a race before the first adventure', async ({ 
   await page.goto('/')
   await activate(page.locator('[data-adventure-race]'))
   await expect(page.locator('[data-mission-select]')).toBeVisible()
-  await activate(page.getByRole('button', { name: '하늘 탐험' }))
+  await activate(page.getByRole('button', { name: '자유 비행' }))
   await expect(page.locator('[data-adventure-start]')).toBeVisible()
   await activate(page.locator('[data-adventure-start]'))
   await expect.poll(async () => (await snapshot(page))?.exploration.adventure.progress.started).toBe(true)

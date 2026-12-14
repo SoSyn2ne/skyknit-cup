@@ -78,6 +78,27 @@ const MISSION_GHOST = {
 } as const
 
 describe('versioned game settings', () => {
+  it('restores a flight atlas route and deduplicates known visits without losing campaign progress', () => {
+    const storage = new MemoryStorage()
+    const settings = { ...DEFAULT_SETTINGS, muted: true, adventure: startAdventure(EMPTY_ADVENTURE_PROGRESS) }
+    expect(saveSettings(storage, settings)).toBe(true)
+    const record = JSON.parse(storage.getItem(SETTINGS_KEY)!)
+    record.exploration.airway = {
+      visitedIds: ['windmill-village', 'unknown-site', 'windmill-village'],
+      destinationId: 'crown-race-arch',
+      completedActivities: ['ruins', 'old-workshop', 'ruins'],
+    }
+    storage.setItem(SETTINGS_KEY, JSON.stringify(record))
+    const loaded = readSettings(storage)
+    expect(loaded.exploration.airway).toEqual({
+      visitedIds: ['windmill-village'], destinationId: 'crown-race-arch', completedActivities: ['ruins'],
+    })
+    expect(loaded.adventure).toEqual(settings.adventure)
+    expect(loaded.muted).toBe(true)
+    expect(saveSettings(storage, loaded)).toBe(true)
+    expect(readSettings(storage)).toEqual(loaded)
+  })
+
   it('returns safe defaults when no settings exist', () => {
     expect(readSettings(new MemoryStorage())).toEqual(DEFAULT_SETTINGS)
   })

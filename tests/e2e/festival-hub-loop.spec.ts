@@ -115,7 +115,7 @@ test('runs festival discovery, wind, collision, and recovery without changing ra
   page.on('pageerror', (error) => errors.push(error.message))
 
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(() =>
       page.evaluate(
@@ -170,9 +170,9 @@ test('runs festival discovery, wind, collision, and recovery without changing ra
     )
     .toContain('whispering-grotto')
 
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
 
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await expect(page.locator('[data-explore-festival-progress]')).toContainText(
     '비밀 발견',
   )
@@ -197,7 +197,7 @@ test('runs festival discovery, wind, collision, and recovery without changing ra
       mapOpen: true,
       discoveredWindLoom: false,
     })
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await expect
     .poll(() =>
       page.evaluate(
@@ -296,8 +296,8 @@ test('runs festival discovery, wind, collision, and recovery without changing ra
       collisionSnapshot?.race.mission.attempt.collisionCount,
   }).toEqual(raceBefore)
 
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
-  await page.getByRole('button', { name: '미션 선택으로' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
+  await page.getByRole('button', { name: '레이스 선택' }).click()
   await expect
     .poll(() =>
       page.evaluate(
@@ -321,7 +321,7 @@ test('runs festival discovery, wind, collision, and recovery without changing ra
       ),
     )
     .toBe(0)
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(() =>
       page.evaluate(
@@ -346,7 +346,7 @@ test('cycles every Festival Hub landing pad before entering the selected golden-
   await page
     .locator('[data-mission-select="true"]')
     .selectOption('golden-knot')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   const contextAction = page.locator('[data-explore-context]')
 
   for (const landingPadId of FESTIVAL_LANDING_PADS) {
@@ -386,7 +386,7 @@ test('restores takeoff at every saved Festival Hub landing pad', async ({
   test.setTimeout(45_000)
 
   await page.goto('/?mode=race&qaCourse=1')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   const contextAction = page.locator('[data-explore-context]')
 
   for (const landingPadId of FESTIVAL_LANDING_PADS) {
@@ -426,7 +426,7 @@ test('restores takeoff at every saved Festival Hub landing pad', async ({
       })
 
     await page.reload()
-    await page.getByRole('button', { name: '하늘 탐험' }).click()
+    await page.getByRole('button', { name: '자유 비행' }).click()
     await expect
       .poll(async () => (await readSnapshot(page))?.exploration.movement)
       .toBe('landed')
@@ -461,8 +461,8 @@ test('freezes flight and discovery progress while the Festival map is open', asy
   test.skip(testInfo.project.name !== 'desktop', 'single simulation contract')
 
   await page.goto('/?mode=race&qaCourse=1')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await page.evaluate(() =>
     window.__DRAGON_RACE_TEST__?.qaExploreLandmark('sunweave-spire'),
   )
@@ -493,13 +493,13 @@ test('blocks landing controls beneath the open Festival map', async ({
   test.skip(testInfo.project.name !== 'desktop', 'single interaction contract')
 
   await page.goto('/?mode=race&qaCourse=1')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await page.evaluate(() =>
     window.__DRAGON_RACE_TEST__?.qaExploreLandingPad('festival-tower-pad'),
   )
   const contextAction = page.locator('[data-explore-context]')
   await expect(contextAction).toHaveText('착륙')
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await expect(contextAction).toBeHidden()
 
   await page.keyboard.press('KeyE')
@@ -517,10 +517,10 @@ test('shows the selected race mission guidance inside the Festival map', async (
   await page
     .locator('[data-mission-select="true"]')
     .selectOption('golden-knot')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
-  await page.getByRole('button', { name: '군도 지도 열기' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
+  await page.getByRole('button', { name: '지도 열기' }).click()
   await expect(page.locator('[data-explore-festival-progress]')).toContainText(
-    '선택 미션 황금 하늘매듭 · 왕관 레이스 아치에서 도전',
+    '타임 어택 · 축제섬 출발점',
   )
 })
 
@@ -537,7 +537,7 @@ test('preserves the completed Festival Hub journey across reload and WebGL recov
   await page
     .locator('[data-mission-select="true"]')
     .selectOption('first-skyknot')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
 
   for (const landmarkId of FESTIVAL_LANDMARK_IDS) {
     await page.evaluate(
@@ -610,14 +610,14 @@ test('preserves the completed Festival Hub journey across reload and WebGL recov
 
   await page.reload()
   await expectFestivalRecords(page, { coinBestMs, raceBestMs })
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
-  await expect(page.locator('[data-explore-journey]')).toContainText('여정 5/5')
+  await page.getByRole('button', { name: '자유 비행' }).click()
+  await expect(page.locator('[data-explore-journey]')).toContainText('축제섬 5/5')
 
   await page.evaluate(() => window.__DRAGON_RACE_TEST__?.loseContext())
   await expect(page.getByRole('alert')).toBeVisible()
   await page.getByRole('button', { name: '다시 시도' }).click()
   await expectFestivalRecords(page, { coinBestMs, raceBestMs })
-  await expect(page.locator('[data-explore-journey]')).toContainText('여정 5/5')
+  await expect(page.locator('[data-explore-journey]')).toContainText('축제섬 5/5')
 })
 
 test('captures the authored Festival Hub landmarks in the runtime renderer', async ({
@@ -625,7 +625,7 @@ test('captures the authored Festival Hub landmarks in the runtime renderer', asy
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'desktop visual evidence')
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await expect
     .poll(() =>
       page.evaluate(
@@ -670,7 +670,7 @@ test('keeps the festival journey readable in every required viewport', async ({
   page,
 }, testInfo) => {
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '하늘 탐험' }).click()
+  await page.getByRole('button', { name: '자유 비행' }).click()
   await page.evaluate(() =>
     window.__DRAGON_RACE_TEST__?.qaExploreRegion('festival-hub'),
   )

@@ -168,7 +168,7 @@ describe('adventure HUD', () => {
     const charm = find(root, 'adventureReward', 'charm')
     expect(find(root, 'adventureRewards').hidden).toBe(false)
     expect(lanterns.disabled).toBe(true)
-    expect(lanterns.title).toContain('바람새')
+    expect(lanterns.title).toContain('새를 둥지로')
     lanterns.click()
     expect(actions.toggleDecoration).not.toHaveBeenCalled()
     const progress = {

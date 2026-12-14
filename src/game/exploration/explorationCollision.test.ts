@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { SphereObstacle } from '../collision/obstacleCollision'
 import { createExplorationFlightState } from './explorationFlight'
-import { resolveExplorationObstacleCollision } from './explorationCollision'
+import { resolveExplorationObstacleCollision, resolveGroundClearance } from './explorationCollision'
 
 const OBSTACLE: SphereObstacle = {
   id: 'festival-spire',
@@ -11,6 +11,15 @@ const OBSTACLE: SphereObstacle = {
 }
 
 describe('exploration obstacle collision', () => {
+  it('skims shallow banks, stops at a steep face, and leaves open sky unchanged', () => {
+    const previous = { x: 12, y: 16.2, z: 0 }
+    const next = createExplorationFlightState({ position: { x: 12.3, y: 16, z: 0 } })
+    expect(resolveGroundClearance(next, previous, 1.2, () => null)).toBe(next)
+    expect(resolveGroundClearance(next, previous, 1.2, () => 15.2).flight.position)
+      .toEqual({ x: 12.3, y: 16.4, z: 0 })
+    expect(resolveGroundClearance(next, previous, 1.2, x => x > 12.2 ? 20 : 15).flight.position)
+      .toEqual(previous)
+  })
   it('blocks a high-speed crossing and cancels boost at the last safe position', () => {
     const previous = { x: -20, y: 18, z: -20 }
     const next = createExplorationFlightState({

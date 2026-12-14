@@ -288,6 +288,34 @@ describe('generated game audio', () => {
     })
   })
 
+  it('phrases the five approach gates while keeping the exploration coin sound', async () => {
+    const context = new FakeAudioContext()
+    const audio = createGameAudio(() => context as unknown as AudioContext)
+    await audio.unlock()
+
+    for (let index = 0; index < 5; index++) audio.playGate(index)
+    audio.playGate(0) // Retry starts on the opening note.
+    audio.playGate() // Exploration coin pickup.
+
+    expect(context.oscillators.map(node => node.frequency.setValues[0].value))
+      .toEqual([329.63, 440, 415.3, 493.88, 554.37, 329.63, 620])
+  })
+
+  it('voices the three volcanic seals as transposed three-note answers', async () => {
+    const context = new FakeAudioContext()
+    const audio = createGameAudio(() => context as unknown as AudioContext)
+    await audio.unlock()
+
+    for (let index = 0; index < 3; index++) audio.playCoolingSeal(index)
+
+    const frequencies = context.oscillators.map(node => node.frequency.setValues[0].value)
+    expect(frequencies).toHaveLength(9)
+    for (const [i, root] of [293.66, 349.23, 392].entries()) {
+      expect(frequencies.slice(i * 3, i * 3 + 3)).toEqual([root, root * 1.5, root * 1.25])
+    }
+    expect(audio.debugSnapshot().coolingSealCues).toBe(3)
+  })
+
   it('plays one boost cue per rising edge plus gate and finish cues', async () => {
     const context = new FakeAudioContext()
     const audio = createGameAudio(

@@ -62,7 +62,7 @@ export function createBoostGauge(host: HTMLElement): BoostGauge {
   header.className = 'boost-gauge__header'
   const label = document.createElement('span')
   label.className = 'boost-gauge__label'
-  label.textContent = '돌풍'
+  label.textContent = '부스트'
   const hint = document.createElement('span')
   hint.className = 'boost-gauge__hint'
   hint.dataset.boostHint = 'true'
@@ -75,7 +75,7 @@ export function createBoostGauge(host: HTMLElement): BoostGauge {
   meter.className = 'boost-gauge__meter'
   meter.dataset.boostMeter = 'true'
   meter.setAttribute('role', 'meter')
-  meter.setAttribute('aria-label', '돌풍 에너지')
+  meter.setAttribute('aria-label', '부스트 에너지')
   meter.setAttribute('aria-valuemin', '0')
   meter.setAttribute('aria-valuemax', String(BOOST_PERCENT_MAX))
   const fill = document.createElement('span')
@@ -102,7 +102,7 @@ export function createBoostGauge(host: HTMLElement): BoostGauge {
               : 'recharging'
       root.style.setProperty('--boost-level', `${percent}%`)
       hint.textContent =
-        view.inputDevice === 'touch' ? '터치 돌풍' : 'Space / Shift'
+        view.inputDevice === 'touch' ? '부스트' : 'Space / Shift'
       value.textContent = `${percent}%`
       meter.setAttribute('aria-valuenow', String(percent))
       meter.setAttribute('aria-valuetext', `${percent}%`)

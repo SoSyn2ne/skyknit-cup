@@ -17,7 +17,7 @@ async function readSnapshot(
 
 async function startRace(page: Page, touchProject: boolean): Promise<void> {
   if (touchProject) {
-    await page.getByRole('button', { name: '비행 시작' }).tap()
+    await page.getByRole('button', { name: '레이스 시작' }).tap()
   } else {
     await page.keyboard.press('ArrowUp')
   }

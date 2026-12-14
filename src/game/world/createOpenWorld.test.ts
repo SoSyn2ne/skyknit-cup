@@ -5,6 +5,7 @@ import {
   createOpenWorld,
   type OpenWorldAssetLoader,
 } from './createOpenWorld'
+import { getWindmillVillageGroundHeight, WINDMILL_VILLAGE_PAD } from './windmillVillage'
 
 interface Deferred<T> {
   readonly promise: Promise<T>
@@ -40,6 +41,97 @@ async function settleLoads(): Promise<void> {
 }
 
 describe('open-world region GLB streaming', () => {
+  it('samples the two village terraces and leaves open sky outside the authored bank', () => {
+    expect(getWindmillVillageGroundHeight(497, -585)).toBeCloseTo(14, 0)
+    expect(getWindmillVillageGroundHeight(525.5, -582.5)).toBeGreaterThan(19)
+    expect(getWindmillVillageGroundHeight(500, -780)).toBeNull()
+    expect(getWindmillVillageGroundHeight(450, -575)).toBeNull()
+    expect(getWindmillVillageGroundHeight(471.4, -568.9) ?? -100).toBeLessThan(WINDMILL_VILLAGE_PAD.position.y)
+  })
+  it('keeps a visible launch platform when both canyon asset requests fail', async () => {
+    const scene = new THREE.Scene()
+    const world = createOpenWorld(scene, { assetLoader: { load: () => Promise.reject(new Error('offline')) } })
+    world.update(WINDMILL_VILLAGE_PAD.position, 0)
+    await settleLoads()
+    const plank = scene.getObjectByName('VillageLaunchFallback')
+    expect(plank?.getWorldPosition(new THREE.Vector3()).toArray()).toEqual([471.4, 14.44, -568.9])
+    expect(world.debugSnapshot().regionAssets).toEqual([{ id: 'wind-canyon', lod: 'high', status: 'fallback' }])
+    world.dispose()
+  })
+  it('streams the windmill village with its canyon LOD and plays its authored animation', async () => {
+    const scene = new THREE.Scene()
+    const rotor = new THREE.Object3D()
+    rotor.name = 'WindmillRotor'
+    const village = createAsset('Eastbank_Village')
+    village.add(rotor)
+    village.animations = [new THREE.AnimationClip('WindmillRotor', 2, [
+      new THREE.NumberKeyframeTrack('WindmillRotor.rotation[z]', [0, 2], [0, 2]),
+    ])]
+    const load = vi.fn(async (url: string) => url.endsWith('.gz') ? village : createAsset('Canyon'))
+    const world = createOpenWorld(scene, { qualityTier: 'low', assetLoader: { load } })
+    world.update({ x: 472, y: 16, z: -569 }, 0)
+    await settleLoads()
+    world.update({ x: 472, y: 16, z: -569 }, 1)
+    expect(load).toHaveBeenCalledWith('/assets/models/world/windmill-village-low.glb.gz')
+    expect(village.getWorldPosition(new THREE.Vector3()).toArray()).toEqual([500, 14, -582])
+    expect(rotor.rotation.z).toBeCloseTo(1)
+    world.clear()
+    expect(scene.getObjectByName('Eastbank_Village')).toBeUndefined()
+    world.dispose()
+  })
+  it('uses vertex-lit village art on low and retains the authored lighting on high', async () => {
+    const scene = new THREE.Scene()
+    const sky = new THREE.HemisphereLight(), key = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight()
+    sky.name = 'RC7_DawnFillLight'
+    key.name = 'RC7_DawnKeyLight'
+    rim.name = 'RC7_SkyRimLight'
+    scene.add(sky, key, rim)
+    const village = (url: string) => {
+      const group = new THREE.Group()
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true }))
+      mesh.name = url
+      group.add(mesh)
+      return group
+    }
+    const world = createOpenWorld(scene, { assetLoader: { load: async url => village(url) } })
+    world.update(WINDMILL_VILLAGE_PAD.position, 0)
+    await settleLoads()
+    const villageMesh = (lod: string) =>
+      scene.getObjectByName(`/assets/models/world/windmill-village-${lod}.glb.gz`) as THREE.Mesh
+    const high = villageMesh('high')
+    const disposeHigh = vi.spyOn(high.material as THREE.Material, 'dispose')
+    expect(high.material).toBeInstanceOf(THREE.MeshStandardMaterial)
+    world.setQuality('low')
+    expect(high.parent).not.toBeNull()
+    await settleLoads()
+    expect(disposeHigh).toHaveBeenCalledOnce()
+    expect(villageMesh('low').material).toBeInstanceOf(THREE.MeshBasicMaterial)
+    const lowCanyon = scene.getObjectByName('/assets/models/world/wind-canyon-low.glb') as THREE.Mesh
+    expect(lowCanyon.material).toBeInstanceOf(THREE.MeshStandardMaterial)
+    world.dispose()
+  })
+  it.each(['high', 'low'] as const)('drives the %s waterfall from simulation time and respects reduced motion', async qualityTier => {
+    const falls = new THREE.Mesh(new THREE.PlaneGeometry(2, 5), new THREE.MeshStandardMaterial())
+    falls.name = 'Eastbank_falls'
+    const village = new THREE.Group()
+    village.add(falls)
+    let reduced = false
+    const world = createOpenWorld(new THREE.Scene(), {
+      qualityTier, reducedMotion: () => reduced,
+      assetLoader: { load: async url => url.endsWith('.gz') ? village : createAsset(url) },
+    })
+    world.update(WINDMILL_VILLAGE_PAD.position, 0)
+    await settleLoads()
+    const shader = { ...THREE.ShaderLib.standard, uniforms: THREE.UniformsUtils.clone(THREE.ShaderLib.standard.uniforms) } as Parameters<THREE.Material['onBeforeCompile']>[0]
+    falls.material.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+    world.update(WINDMILL_VILLAGE_PAD.position, 1.25)
+    expect(shader.uniforms.riverSeconds.value).toBe(1.25)
+    reduced = true
+    world.update(WINDMILL_VILLAGE_PAD.position, 2)
+    expect(shader.uniforms.riverSeconds.value).toBe(0)
+    expect(falls.castShadow).toBe(false)
+    world.dispose()
+  })
   it('uses vertex-lit static festival materials with the dawn rig and owns replacements exactly once', async () => {
     const scene = new THREE.Scene()
     const hemisphere = new THREE.HemisphereLight(); hemisphere.name = 'RC7_DawnFillLight'
@@ -420,7 +512,7 @@ describe('open-world region GLB streaming', () => {
     ) as THREE.Mesh
     const disposeGeometry = vi.spyOn(staleMesh.geometry, 'dispose')
     const world = createOpenWorld(new THREE.Scene(), {
-      assetLoader: { load: () => pending.promise },
+      assetLoader: { load: (url) => url.includes('festival-hub') ? pending.promise : Promise.resolve(createAsset(url)) },
     })
 
     world.update({ x: 0, y: 8, z: -40 }, 0)

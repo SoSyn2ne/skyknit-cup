@@ -1,4 +1,5 @@
 import type { Vec3Value } from '../flight/flightModel'
+import { AIRWAY_SITES } from './airwayAtlas'
 import type { ExplorationLandingPad } from '../exploration/explorationFlight'
 import { FESTIVAL_HUB_PRIMARY_LANDING_PAD } from './festivalHubActivities'
 import { VOLCANIC_ARCHIPELAGO_PRIMARY_LANDING_PAD } from './volcanicArchipelagoActivities'
@@ -34,7 +35,7 @@ export const REGION_DISCOVERY_RADIUS = 140
 export const OPEN_WORLD_REGIONS: readonly OpenWorldRegion[] = [
   {
     id: 'festival-hub',
-    name: '축제 중심섬',
+    name: '축제섬',
     center: { x: 0, y: 8, z: -40 },
     discoveryRadius: REGION_DISCOVERY_RADIUS,
     visualTheme: 'festival',
@@ -42,7 +43,7 @@ export const OPEN_WORLD_REGIONS: readonly OpenWorldRegion[] = [
   },
   {
     id: 'wind-canyon',
-    name: '바람 협곡',
+    name: '풍차 협곡',
     center: { x: 500, y: 24, z: -680 },
     discoveryRadius: REGION_DISCOVERY_RADIUS,
     visualTheme: 'canyon',
@@ -54,7 +55,7 @@ export const OPEN_WORLD_REGIONS: readonly OpenWorldRegion[] = [
   },
   {
     id: 'cloud-ruins',
-    name: '구름 유적지',
+    name: '구름 유적',
     center: { x: 430, y: 28, z: 190 },
     discoveryRadius: REGION_DISCOVERY_RADIUS,
     visualTheme: 'ruins',
@@ -66,7 +67,7 @@ export const OPEN_WORLD_REGIONS: readonly OpenWorldRegion[] = [
   },
   {
     id: 'volcanic-archipelago',
-    name: '태양의 심장 · 용암 군도',
+    name: '화산섬',
     center: { x: -240, y: 28, z: -820 },
     discoveryRadius: REGION_DISCOVERY_RADIUS,
     visualTheme: 'volcanic',
@@ -80,6 +81,20 @@ const REGIONS_BY_ID = new Map(
 
 function horizontalDistance(left: Vec3Value, right: Vec3Value): number {
   return Math.hypot(left.x - right.x, left.z - right.z)
+}
+
+// Several outlying settlements straddle the midpoint between two island centers.
+function localHarbor(position: Vec3Value): OpenWorldRegion | null {
+  let bestDistance = 85*85
+  let result: OpenWorldRegion | null = null
+  for (const site of AIRWAY_SITES) {
+    const dx = site.position.x-position.x, dz = site.position.z-position.z
+    const distance = dx*dx+dz*dz
+    if (distance >= bestDistance) continue
+    bestDistance = distance
+    result = REGIONS_BY_ID.get(site.regionId) ?? null
+  }
+  return result
 }
 
 function wrapRadians(radians: number): number {
@@ -117,6 +132,8 @@ export function getDiscoveredRegionIds(
   discovered: readonly OpenWorldRegionId[],
 ): readonly OpenWorldRegionId[] {
   const next = new Set(discovered)
+  const harbor = localHarbor(position)
+  if (harbor) next.add(harbor.id)
   for (const region of OPEN_WORLD_REGIONS) {
     if (horizontalDistance(position, region.center) <= region.discoveryRadius) {
       next.add(region.id)
@@ -130,6 +147,8 @@ export function getDiscoveredRegionIds(
 export function getCurrentRegion(
   position: Vec3Value,
 ): OpenWorldRegion | null {
+  const harbor = localHarbor(position)
+  if (harbor) return harbor
   let closest: OpenWorldRegion | null = null
   let closestDistance = Number.POSITIVE_INFINITY
   for (const region of OPEN_WORLD_REGIONS) {

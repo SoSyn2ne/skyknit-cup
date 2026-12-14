@@ -113,7 +113,7 @@ async function selectLoadout(
   page: Page,
   loadout: CharacterLoadout,
 ): Promise<void> {
-  await page.getByLabel('캐릭터 형태').selectOption(loadout.characterId)
+  await page.getByLabel('캐릭터', { exact: true }).selectOption(loadout.characterId)
   await page.getByLabel('색상').selectOption(loadout.paletteId)
   await page.getByLabel('장식').selectOption(loadout.accessoryId)
   await expect
@@ -199,8 +199,8 @@ for (const [legacyCharacterId, expectedCharacterId] of [
       characterLoadout: expectedLoadout,
     })
 
-    await page.getByRole('button', { name: '캐릭터 꾸미기' }).click()
-    await expect(page.getByLabel('캐릭터 형태')).toHaveValue(
+    await page.getByRole('button', { name: '캐릭터 선택' }).click()
+    await expect(page.getByLabel('캐릭터', { exact: true })).toHaveValue(
       expectedCharacterId,
     )
     await expect(page.getByLabel('색상')).toHaveValue('moonlight')
@@ -218,7 +218,7 @@ test('previews a guardian safely inside every supported viewport', async ({
   )
   expect((await readSnapshot(page))?.race.phase).toBe('ready')
 
-  const opener = page.getByRole('button', { name: '캐릭터 꾸미기' })
+  const opener = page.getByRole('button', { name: '캐릭터 선택' })
   await expect(opener).toBeVisible()
   const openerBox = await opener.boundingBox()
   expect(openerBox).not.toBeNull()
@@ -226,7 +226,7 @@ test('previews a guardian safely inside every supported viewport', async ({
   expect(openerBox?.height).toBeGreaterThanOrEqual(44)
   await opener.click()
 
-  const dialog = page.getByRole('dialog', { name: '캐릭터 꾸미기' })
+  const dialog = page.getByRole('dialog', { name: '캐릭터 선택' })
   await expect(dialog).toBeVisible()
   await expect(page.locator('.race-hud')).toBeHidden()
   expect((await readSnapshot(page))?.race.phase).toBe('ready')
@@ -298,7 +298,7 @@ test('previews a guardian safely inside every supported viewport', async ({
   await page.screenshot({
     path: `artifacts/browser-qa/m38-guardian-creatures/${testInfo.project.name}-phoenix-preview.png`,
   })
-  await page.getByRole('button', { name: '돌아가기' }).click()
+  await page.getByRole('button', { name: '취소' }).click()
   await expect(dialog).toBeHidden()
   await expect(opener).toBeFocused()
   await expect
@@ -321,17 +321,17 @@ for (const { label, loadout } of GUARDIAN_FLIGHT_EVIDENCE) {
       'renderer-ready',
     )
 
-    await page.getByRole('button', { name: '캐릭터 꾸미기' }).click()
+    await page.getByRole('button', { name: '캐릭터 선택' }).click()
     await selectLoadout(page, loadout)
     await page.getByRole('button', { name: '적용' }).click()
     await expect(
-      page.getByRole('dialog', { name: '캐릭터 꾸미기' }),
+      page.getByRole('dialog', { name: '캐릭터 선택' }),
     ).toBeHidden()
     await expect
       .poll(async () => (await readSnapshot(page))?.camera.dragon)
       .toMatchObject({ loadout, source: 'glb' })
 
-    await page.getByRole('button', { name: '비행 시작' }).click()
+    await page.getByRole('button', { name: '레이스 시작' }).click()
     await expect
       .poll(async () => (await readSnapshot(page))?.race.phase, {
         timeout: 6_000,
@@ -382,7 +382,7 @@ test('ignores a stale initial model failure after a newer preview succeeds', asy
   })
 
   await page.goto('/?mode=race')
-  await page.getByRole('button', { name: '캐릭터 꾸미기' }).click()
+  await page.getByRole('button', { name: '캐릭터 선택' }).click()
   await selectLoadout(page, {
     characterId: 'ember-phoenix',
     paletteId: 'moonlight',
@@ -415,7 +415,7 @@ test('persists an applied guardian through reload, pause, and context recovery',
   })
   await page.goto('/?mode=race')
 
-  await page.getByRole('button', { name: '캐릭터 꾸미기' }).click()
+  await page.getByRole('button', { name: '캐릭터 선택' }).click()
   const applied: CharacterLoadout = {
     characterId: 'storm-white-tiger',
     paletteId: 'storm',
@@ -444,7 +444,7 @@ test('persists an applied guardian through reload, pause, and context recovery',
     .poll(async () => (await readSnapshot(page))?.camera.dragon.loadout)
     .toEqual(applied)
 
-  await page.getByRole('button', { name: '비행 시작' }).click()
+  await page.getByRole('button', { name: '레이스 시작' }).click()
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase, {
       timeout: 6_000,
@@ -457,9 +457,9 @@ test('persists an applied guardian through reload, pause, and context recovery',
   const pausedBeforeWorkshop = await readSnapshot(page)
   expect(pausedBeforeWorkshop).not.toBeNull()
   await expect(
-    page.getByRole('button', { name: '캐릭터 꾸미기' }),
+    page.getByRole('button', { name: '캐릭터 선택' }),
   ).toBeVisible()
-  await page.getByRole('button', { name: '캐릭터 꾸미기' }).click()
+  await page.getByRole('button', { name: '캐릭터 선택' }).click()
   await selectLoadout(page, {
     characterId: 'ember-phoenix',
     paletteId: 'sunrise',

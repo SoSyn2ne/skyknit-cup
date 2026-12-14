@@ -51,13 +51,13 @@ test('removes camera pulses, shake, and boost rings for reduced motion', async (
     })
     .toEqual({
       reducedMotion: true,
-      cameraFov: 55,
+      // The valley has a wider, fixed desktop lens, including during boost.
+      cameraFov: 67,
       boostRingsVisible: false,
       speedStreaksVisible: false,
       gatePassWaveActive: false,
       gatePulseScale: 1,
-      // M42 retains a static halo; reduced motion suppresses its animation.
-      gateHaloOpacity: 0.1,
+      gateHaloOpacity: 0,
       collisionCameraShakeDistance: 0,
     })
 })

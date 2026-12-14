@@ -58,7 +58,7 @@ test('completes the full keyboard race flow', async ({ page }, testInfo) => {
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('paused')
-  await expect(page.getByRole('button', { name: '계속 날기' })).toBeFocused()
+  await expect(page.getByRole('button', { name: '계속하기' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
@@ -77,7 +77,7 @@ test('completes the full keyboard race flow', async ({ page }, testInfo) => {
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('finished')
-  await expect(page.getByRole('button', { name: '다시 달리기' })).toBeFocused()
+  await expect(page.getByRole('button', { name: '재도전' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect
     .poll(async () => (await readSnapshot(page))?.race.phase)

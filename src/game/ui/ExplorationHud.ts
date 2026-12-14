@@ -23,6 +23,8 @@ import {
   updateCachedDom,
 } from './RaceHud'
 import type { GateIndicatorState } from './gateIndicator'
+import { createAirwayAtlas, type AirwayHudView } from './AirwayAtlasHud'
+import { getAirwaySite, type AirwaySite, type AirwaySiteId } from '../world/airwayAtlas'
 
 export interface FestivalJourneyHudView extends FestivalJourney {
   readonly publicLandmarkCount: number
@@ -55,12 +57,14 @@ export interface ExplorationHudView {
   readonly discoveryNotice: string | null
   readonly adventureActive?: boolean
   readonly adventureContext?: boolean
+  readonly airway?: AirwayHudView
 }
 
 export interface ExplorationHudActions {
   readonly interact: () => void
   readonly toggleMap: () => void
   readonly selectDestination: (id: OpenWorldRegionId | null) => void
+  readonly selectAirwayDestination?: (id: AirwaySiteId | null) => void
   readonly pause: () => void
   readonly toggleMute: () => void
   readonly setMusicVolume: (volume: number) => void
@@ -79,6 +83,17 @@ export function formatExploreDistance(distance: number): string {
   return `${Math.round(distance)} m`
 }
 
+const villageDeparture = getAirwaySite('windmill-village')!.position
+
+export function getAirwayApproachHint(site: AirwaySite, view: Pick<AirwayHudView, 'position' | 'notice'>, distance: number): string {
+  if (view.notice && (site.id !== 'ribbon-viaduct' || view.notice === site.reaction)) return view.notice
+  if (site.id === 'ribbon-viaduct' && view.position.x < villageDeparture.x + 51 &&
+      Math.hypot(view.position.x - villageDeparture.x, view.position.z - villageDeparture.z) <= 105) {
+    return '광장에서 고도를 높여 동쪽 절벽을 넘으세요'
+  }
+  return distance <= Math.max(60,site.radius*3) ? site.hint : view.notice ?? ''
+}
+
 export function formatCoinRunTime(milliseconds: number): string {
   return formatRaceTime(milliseconds)
 }
@@ -88,7 +103,7 @@ export function formatCoinLeagueResult(
 ): string {
   const placementLabel =
     placement.rank === null
-      ? '지역 Top 10 밖'
+      ? '지역 10위 밖'
       : [
           `지역 ${placement.rank}위`,
           formatLeagueMedal(placement.medal),
@@ -96,7 +111,7 @@ export function formatCoinLeagueResult(
         ]
           .filter((label): label is string => label !== null)
           .join(' · ')
-  return `${placementLabel} · 잠시 후 다시 도전할 수 있어요`
+  return `${placementLabel} · 잠시 후 재도전 가능`
 }
 
 export function resolveCoinLeagueRegionId(
@@ -119,20 +134,20 @@ export function getExploreCollectibleLabel(
 export function formatFestivalJourneyLine(
   journey: FestivalJourneyHudView,
 ): string {
-  const progress = `여정 ${journey.completedSteps}/${journey.totalSteps}`
+  const progress = `축제섬 ${journey.completedSteps}/${journey.totalSteps}`
   switch (journey.nextObjectiveId) {
     case 'landmarks':
-      return `${progress} · 다음: 랜드마크 ${journey.publicLandmarkCount}/4 발견`
+      return `${progress} · 명소 ${journey.publicLandmarkCount}/4`
     case 'wind-zones':
-      return `${progress} · 다음: 상승기류 ${journey.windZoneCount}/3 통과`
+      return `${progress} · 상승기류 ${journey.windZoneCount}/3`
     case 'secret':
-      return `${progress} · 다음: 비밀 장소 찾기`
+      return `${progress} · 숨은 장소 찾기`
     case 'coin-run':
-      return `${progress} · 다음: 하늘동전 기록 남기기`
+      return `${progress} · 동전 모으기 완주`
     case 'race-mission':
-      return `${progress} · 다음: 아치 레이스 완주`
+      return `${progress} · 레이스 완주`
     case null:
-      return `${progress} · 축제 여정 완료`
+      return `${progress} · 모든 목표 달성`
   }
 }
 
@@ -141,7 +156,7 @@ export function formatExploreJourneyLine(
   journey: FestivalJourneyHudView,
 ): string {
   return currentRegionId === 'volcanic-archipelago'
-    ? '태양의 심장 · 냉각 봉인 3개를 깨우고 분화 전에 탈출하세요'
+    ? '화산섬 · 냉각 장치 세 곳을 지나 탈출하세요'
     : formatFestivalJourneyLine(journey)
 }
 
@@ -151,9 +166,9 @@ function formatFestivalJourneyProgress(
 ): string {
   const coinRecord =
     coinBestTimeMs === undefined
-      ? '미기록'
+      ? '기록 없음'
       : formatCoinRunTime(coinBestTimeMs)
-  return `축제 여정 · 랜드마크 ${journey.publicLandmarkCount}/4 · 상승기류 ${journey.windZoneCount}/3 · 비밀 ${journey.secretDiscovered ? '발견' : '미발견'} · 동전 최고 ${coinRecord}`
+  return `축제섬 · 명소 ${journey.publicLandmarkCount}/4 · 상승기류 ${journey.windZoneCount}/3 · 숨은 장소 ${journey.secretDiscovered ? '발견' : '미발견'} · 동전 ${coinRecord}`
 }
 
 function formatSelectedMissionGuidance(selectedMissionId: MissionId): string {
@@ -162,9 +177,9 @@ function formatSelectedMissionGuidance(selectedMissionId: MissionId): string {
     MISSION_CATALOG[0]
   const challengeName =
     selectedMission.courseId === 'volcanic-archipelago'
-      ? '태양의 심장 봉인 비콘'
-      : '왕관 레이스 아치'
-  return `선택 미션 ${selectedMission.name} · ${challengeName}에서 도전`
+      ? '화산섬 출발점'
+      : '축제섬 출발점'
+  return `${selectedMission.name} · ${challengeName}`
 }
 
 export function formatFestivalMapProgress(
@@ -181,14 +196,12 @@ export function formatExplorationMapProgress(
   selectedMissionId: MissionId,
 ): string {
   const volcanicRecord = coinBestTimesMs['volcanic-archipelago']
-  const volcanicRecordLabel =
-    volcanicRecord === undefined
-      ? '미기록'
-      : formatCoinRunTime(volcanicRecord)
-  return `${formatFestivalJourneyProgress(
-    journey,
-    coinBestTimesMs['festival-hub'],
-  )} · 용암 군도 · 냉각 수정 최고 ${volcanicRecordLabel} · ${formatSelectedMissionGuidance(selectedMissionId)}`
+  const festivalRecord = coinBestTimesMs['festival-hub']
+  const progress = ['축제섬 · 명소 ' + journey.publicLandmarkCount + '/4', '상승기류 ' + journey.windZoneCount + '/3']
+  if (journey.secretDiscovered) progress.push('숨은 장소 발견')
+  if (festivalRecord !== undefined) progress.push('동전 ' + formatCoinRunTime(festivalRecord))
+  if (volcanicRecord !== undefined) progress.push('화산섬 · 냉각 수정 ' + formatCoinRunTime(volcanicRecord))
+  return progress.join(' · ') + '\n' + formatSelectedMissionGuidance(selectedMissionId)
 }
 
 export function formatFestivalDiscoveryNotice(
@@ -213,7 +226,7 @@ export function formatFestivalDiscoveryNotice(
   }
   const landmark = landmarks[0]
   if (landmark !== undefined) {
-    return `${landmark.secret ? '비밀 장소' : '랜드마크'} 발견 · ${landmark.name}`
+    return `${landmark.secret ? '비밀 장소' : '명소'} 발견 · ${landmark.name}`
   }
   return `상승기류 발견 · ${names[0]}`
 }
@@ -226,7 +239,7 @@ export function getExploreContextLabel(
 ): string | null {
   if (atChallenge) {
     return currentRegionId === 'volcanic-archipelago'
-      ? '태양의 심장 · 냉각 봉인 도전'
+      ? '화산섬 레이스'
       : '레이스 도전'
   }
   if (movement === 'landed') return '이륙'
@@ -266,7 +279,10 @@ export function createExplorationHud(
   destinationArrow.textContent = '➤'
   destinationArrow.setAttribute('aria-hidden', 'true')
   const destinationText = document.createElement('span')
-  destination.append(destinationArrow, destinationText)
+  const destinationHint = document.createElement('small')
+  destinationHint.className = 'airway-guidance__hint'
+  destinationHint.hidden = true
+  destination.append(destinationArrow, destinationText, destinationHint)
 
   const coinRun = document.createElement('div')
   coinRun.className = 'exploration-hud__coin-run'
@@ -277,8 +293,8 @@ export function createExplorationHud(
   const coinDelta = document.createElement('span')
   coinDelta.className = 'exploration-hud__coin-delta'
   coinDelta.dataset.coinDelta = 'true'
-  coinDelta.setAttribute('aria-label', '비행의 메아리와 기록 차이')
-  coinDelta.textContent = '메아리 없음'
+  coinDelta.setAttribute('aria-label', '최고 기록과의 차이')
+  coinDelta.textContent = '기록 없음'
   const coinResult = document.createElement('span')
   coinResult.className = 'exploration-hud__coin-result'
   coinResult.dataset.coinResult = 'true'
@@ -290,7 +306,7 @@ export function createExplorationHud(
   const coinLeague = document.createElement('section')
   coinLeague.className = 'exploration-hud__coin-league'
   coinLeague.dataset.skyLeague = 'true'
-  coinLeague.setAttribute('aria-label', '현재 지역 로컬 Top 10')
+  coinLeague.setAttribute('aria-label', '이 기기의 지역 순위')
   const coinLeagueToggle = button('Top 10', 'exploration-hud__coin-league-toggle', () => {
     setCoinLeagueExpanded(!coinLeagueExpanded)
   })
@@ -301,7 +317,7 @@ export function createExplorationHud(
   coinLeagueContent.hidden = true
   const coinLeaderboard = document.createElement('ol')
   coinLeaderboard.className = 'exploration-hud__coin-leaderboard'
-  coinLeaderboard.setAttribute('aria-label', '현재 지역 하늘동전 Top 10 순위')
+  coinLeaderboard.setAttribute('aria-label', '동전 모으기 순위')
   coinLeagueContent.append(coinLeaderboard)
   coinLeague.append(coinLeagueToggle, coinLeagueContent)
   coinRun.append(
@@ -345,10 +361,11 @@ export function createExplorationHud(
   } => {
     const element = document.createElement('div')
     element.className = 'exploration-hud__audio'
-    const mute = button('🔊', 'exploration-hud__mute', actions.toggleMute)
+    const mute = button('', 'exploration-hud__mute', actions.toggleMute)
+    mute.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/></svg>'
     const label = document.createElement('label')
     const labelText = document.createElement('span')
-    labelText.textContent = 'BGM'
+    labelText.textContent = '배경 음악'
     const volume = document.createElement('input')
     volume.type = 'range'
     volume.min = '0'
@@ -366,9 +383,10 @@ export function createExplorationHud(
   }
   const audioSettings = createAudioSettings(true)
   const mapButton = button('지도', 'exploration-hud__map-button', actions.toggleMap)
-  mapButton.setAttribute('aria-label', '군도 지도 열기')
-  mapButton.title = '군도 지도 (M)'
-  const pauseButton = button('Ⅱ', 'exploration-hud__pause', actions.pause)
+  mapButton.setAttribute('aria-label', '지도 열기')
+  mapButton.title = '지도 (M)'
+  const pauseButton = button('', 'exploration-hud__pause', actions.pause)
+  pauseButton.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>'
   pauseButton.setAttribute('aria-label', '일시정지')
   pauseButton.title = '일시정지 (Esc)'
   controls.append(audioSettings.element, mapButton, pauseButton)
@@ -378,9 +396,9 @@ export function createExplorationHud(
 
   const map = document.createElement('section')
   map.className = 'exploration-hud__map'
-  map.setAttribute('aria-label', '군도 지도')
+  map.setAttribute('aria-label', '지도')
   const mapTitle = document.createElement('h2')
-  mapTitle.textContent = '하늘 군도'
+  mapTitle.textContent = '지도'
   const mapHint = document.createElement('p')
   mapHint.textContent = '목적지를 선택하세요.'
   const festivalProgress = document.createElement('p')
@@ -402,24 +420,58 @@ export function createExplorationHud(
   const clearDestination = button('목적지 해제', 'exploration-hud__clear', () =>
     actions.selectDestination(null),
   )
-  const returnButton = button('미션 선택으로', 'exploration-hud__return', actions.returnToMissions)
-  map.append(
-    mapTitle,
-    mapHint,
-    festivalProgress,
-    mapRegions,
-    clearDestination,
-    returnButton,
-  )
+  const returnButton = button('레이스 선택', 'exploration-hud__return', actions.returnToMissions)
+  const atlas = actions.selectAirwayDestination
+    ? createAirwayAtlas(regionButtons, actions.selectAirwayDestination) : null
+  let atlasWasOpen = false
+  let atlasOpener: HTMLElement | null = null
+  if (atlas) {
+    map.classList.add('airway-atlas')
+    map.setAttribute('role','dialog')
+    map.setAttribute('aria-modal','true')
+    mapButton.setAttribute('aria-haspopup','dialog')
+    const header = document.createElement('header')
+    const close = button('×','airway-atlas__close',actions.toggleMap)
+    close.setAttribute('aria-label','지도 닫기')
+    close.title = '지도 닫기 (Esc)'
+    header.append(mapTitle,close)
+    const footer = document.createElement('footer')
+    footer.append(festivalProgress,clearDestination,returnButton)
+    map.append(header,atlas.element,footer)
+    // The game keyboard ignores buttons so Tab/close keys belong to this dialog.
+    map.addEventListener('keydown',event => {
+      if (event.key === 'Escape' || event.code === 'KeyM') {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) actions.toggleMap()
+      } else if (event.key === 'Tab') {
+        if (event.shiftKey && document.activeElement === close) {
+          event.preventDefault(); returnButton.focus()
+        } else if (!event.shiftKey && document.activeElement === returnButton) {
+          event.preventDefault(); close.focus()
+        }
+      }
+    })
+    mapButton.addEventListener('keydown',event => {
+      if (event.code === 'KeyM') {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) actions.toggleMap()
+      }
+    })
+  } else {
+    map.append(mapTitle,mapHint,festivalProgress,mapRegions,clearDestination,returnButton)
+  }
 
   const paused = document.createElement('section')
   paused.className = 'exploration-hud__paused'
   paused.setAttribute('role', 'dialog')
   paused.setAttribute('aria-modal', 'true')
+  paused.setAttribute('aria-label', '일시정지')
   const pausedTitle = document.createElement('h2')
-  pausedTitle.textContent = '탐험 일시정지'
+  pausedTitle.textContent = '일시정지'
   const pausedAudioSettings = createAudioSettings(false)
-  const resume = button('계속 탐험', 'exploration-hud__resume', actions.pause)
+  const resume = button('계속하기', 'exploration-hud__resume', actions.pause)
   paused.append(
     pausedTitle,
     pausedAudioSettings.element,
@@ -516,7 +568,7 @@ export function createExplorationHud(
       coinDelta.hidden = view.coinRun.phase !== 'running'
       coinDelta.textContent =
         view.coinLiveDeltaMs === null
-          ? '메아리 없음'
+          ? '기록 없음'
           : formatGhostDelta(view.coinLiveDeltaMs)
       coinRun.dataset.phase = view.coinRun.phase
       coinRun.dataset.newBest = String(view.coinRunIsNewBest)
@@ -584,7 +636,11 @@ export function createExplorationHud(
         discovery.textContent = nextDiscoveryText
       }
       for (const settings of [audioSettings, pausedAudioSettings]) {
-        settings.mute.textContent = view.muted ? '🔇' : '🔊'
+        if (settings.mute.getAttribute('aria-pressed') !== String(view.muted)) {
+          settings.mute.querySelector('path:last-child')?.setAttribute(
+            'd', view.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12',
+          )
+        }
         const muteAction = view.muted ? '소리 켜기' : '소리 끄기'
         settings.mute.setAttribute('aria-label', muteAction)
         settings.mute.setAttribute('aria-pressed', String(view.muted))
@@ -593,8 +649,47 @@ export function createExplorationHud(
         settings.output.textContent = formatMusicVolumePercent(view.musicVolume)
       }
       const guidance = view.destinationGuidance
-      destination.hidden = guidance === null
-      if (guidance !== null) {
+      const airwaySite = getAirwaySite(view.airway?.destinationId ?? null)
+      const airwayNotice = view.airway?.notice
+      const activity = view.airway?.activity
+      if (view.airway && (activity || airwaySite || airwayNotice)) {
+        destination.dataset.airwayGuidance = ''
+        destinationArrow.hidden = !airwaySite
+        let title: string
+        let hint = airwayNotice ?? ''
+        if (activity) {
+          destinationArrow.hidden = !activity.target
+          title = `${activity.name} · ${activity.stage}/${activity.total}`
+          hint = activity.hint
+          if (activity.target) {
+            const dx = activity.target.x-view.airway.position.x, dz = activity.target.z-view.airway.position.z
+            const distance = Math.hypot(dx,dz)
+            destinationArrow.style.transform = `rotate(${Math.atan2(dx,-dz)-view.airway.headingRadians-Math.PI/2}rad)`
+            if (distance>105 && airwaySite) {
+              title = `${airwaySite.name} · ${formatExploreDistance(distance)}`
+              hint = activity.name
+            }
+          }
+        } else if (airwaySite) {
+          const dx = airwaySite.position.x - view.airway.position.x
+          const dz = airwaySite.position.z - view.airway.position.z
+          const distance = Math.hypot(dx,dz)
+          destinationArrow.style.transform = `rotate(${Math.atan2(dx,-dz) - view.airway.headingRadians - Math.PI/2}rad)`
+          title = `${airwaySite.name} · ${formatExploreDistance(distance)}`
+          hint = getAirwayApproachHint(airwaySite, view.airway, distance)
+        } else {
+          title = hint
+          hint = ''
+        }
+        if (destinationText.textContent !== title) destinationText.textContent = title
+        if (destinationHint.textContent !== hint) destinationHint.textContent = hint
+        destinationHint.hidden = !hint
+      } else {
+        delete destination.dataset.airwayGuidance
+        destinationArrow.hidden = false
+        destinationHint.hidden = true
+      }
+      if (!activity && !airwaySite && !airwayNotice && guidance !== null) {
         destinationArrow.style.transform = `rotate(${guidance.relativeBearingRadians}rad)`
         destinationText.textContent = `${guidance.destination.name} · ${formatExploreDistance(guidance.distance)}`
       }
@@ -606,8 +701,21 @@ export function createExplorationHud(
       )
       context.hidden = label === null || view.paused || view.mapOpen || view.adventureContext === true
       context.textContent = label ?? ''
-      context.setAttribute('aria-label', label ?? '상황 동작')
+      context.setAttribute('aria-label', label ?? '주변과 상호작용')
       map.hidden = !view.mapOpen || view.paused
+      if (atlas) {
+        const atlasOpen = !map.hidden
+        if (atlasOpen && view.airway) atlas.update(view.airway,!atlasWasOpen)
+        if (atlasOpen !== atlasWasOpen) {
+          if (atlasOpen) {
+            atlasOpener = document.activeElement === mapButton ? mapButton : host.querySelector('canvas')
+            map.querySelector<HTMLButtonElement>('.airway-atlas__close')?.focus({ preventScroll:true })
+          } else if (map.contains(document.activeElement)) {
+            (atlasOpener ?? mapButton).focus({ preventScroll:true })
+          }
+          atlasWasOpen = atlasOpen
+        }
+      }
       festivalProgress.textContent = formatExplorationMapProgress(
         view.journey,
         view.coinBestTimesMs,
@@ -634,9 +742,9 @@ export function createExplorationHud(
       controls.hidden = view.paused
       region.hidden = view.paused
       coinRun.hidden = view.paused
-      journey.hidden = view.paused || view.adventureActive === true
-      destination.hidden = view.paused || guidance === null
+      journey.hidden = view.paused || view.mapOpen || view.adventureActive === true || !!activity || !!airwaySite || !!airwayNotice
+      destination.hidden = view.paused || view.mapOpen || (!guidance && !activity && !airwaySite && !airwayNotice)
     },
-    dispose: () => root.remove(),
+    dispose: () => { atlas?.dispose(); root.remove() },
   }
 }

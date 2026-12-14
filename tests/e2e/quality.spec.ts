@@ -90,7 +90,8 @@ test('changes and saves quality without resetting race progress', async ({
     .toBe('paused')
   const before = await readSnapshot(page)
 
-  await page.getByLabel('화질').selectOption('low')
+  await page.locator('[data-settings-toggle]').click()
+  await page.getByLabel('그래픽 품질').selectOption('low')
   await expect
     .poll(async () => {
       const snapshot = await readSnapshot(page)
@@ -191,7 +192,7 @@ test('fits settings and pause actions at the minimum viewport', async ({
     .poll(async () => (await readSnapshot(page))?.race.phase)
     .toBe('paused')
 
-  const panel = page.getByRole('dialog', { name: '바람길 일시정지' })
+  const panel = page.getByRole('dialog', { name: '일시정지' })
   await expect(panel).toBeVisible()
   const panelBox = await panel.boundingBox()
   expect(panelBox).not.toBeNull()
@@ -201,7 +202,8 @@ test('fits settings and pause actions at the minimum viewport', async ({
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(320)
     expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(568)
   }
-  await expect(page.getByLabel('화질')).toBeVisible()
+  await page.locator('[data-settings-toggle]').click()
+  await expect(page.getByLabel('그래픽 품질')).toBeVisible()
   await expect(page.getByRole('button', { name: '소리 끄기' })).toBeVisible()
   await page.screenshot({
     path: `artifacts/browser-qa/${QA_SCOPE}/touch-minimum-paused-settings.png`,

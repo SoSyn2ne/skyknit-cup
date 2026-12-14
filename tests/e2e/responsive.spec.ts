@@ -45,7 +45,7 @@ test('fits the race UI inside the required viewport', async ({
 
   if (testInfo.project.name.startsWith('touch')) {
     await expect(page.locator('[data-touch-control]:visible')).toHaveCount(0)
-    const start = page.getByRole('button', { name: '비행 시작' })
+    const start = page.getByRole('button', { name: '레이스 시작' })
     await expect(start).toBeVisible()
     const startBox = await start.boundingBox()
     expect(startBox).not.toBeNull()

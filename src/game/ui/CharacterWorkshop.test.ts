@@ -201,8 +201,8 @@ describe('character workshop', () => {
     const dialog = findByAttribute(root, 'role', 'dialog')
 
     expect(dialog.attributes.get('aria-modal')).toBe('true')
-    expect(findByText(root, '캐릭터 꾸미기')).toBeDefined()
-    expect(findControlForLabel(root, '캐릭터 형태').children.map(
+    expect(findByText(root, '캐릭터 선택')).toBeDefined()
+    expect(findControlForLabel(root, '캐릭터').children.map(
       (option) => option.value,
     )).toEqual(['sunrise-dragon', 'ember-phoenix', 'storm-white-tiger'])
     expect(findControlForLabel(root, '색상').children.map(
@@ -212,14 +212,14 @@ describe('character workshop', () => {
       (option) => option.value,
     )).toEqual(['none', 'wind-goggles', 'festival-ribbon'])
     expect(findByText(root, '적용').type).toBe('button')
-    expect(findByText(root, '돌아가기').type).toBe('button')
+    expect(findByText(root, '취소').type).toBe('button')
   })
 
   it('loads the committed choices and initially focuses the character selector', () => {
     const { workshop, opener } = createWorkshopFixture()
     workshop.open(committedLoadout, opener as unknown as HTMLElement)
     const root = workshop.element as unknown as TestElement
-    const character = findControlForLabel(root, '캐릭터 형태')
+    const character = findControlForLabel(root, '캐릭터')
 
     expect(character.value).toBe('sunrise-dragon')
     expect(findControlForLabel(root, '색상').value).toBe('sunrise')
@@ -231,11 +231,11 @@ describe('character workshop', () => {
     const { workshop, opener, preview, apply } = createWorkshopFixture()
     workshop.open(committedLoadout, opener as unknown as HTMLElement)
     const root = workshop.element as unknown as TestElement
-    const character = findControlForLabel(root, '캐릭터 형태')
+    const character = findControlForLabel(root, '캐릭터')
 
     const guardianDescription = findByText(
       root,
-      '첫 하늘매듭의 길을 기억하고 잠든 바람 관문을 깨우는 새벽의 수호자',
+      '두 뿔과 긴 꼬리, 넓은 날개가 특징입니다.',
     )
     expect(guardianDescription.attributes.get('aria-live')).toBe('polite')
 
@@ -244,7 +244,7 @@ describe('character workshop', () => {
 
     expect(findByText(
       root,
-      '구름 유적의 잿불에서 되살아나 흩어진 햇실 조각에 온기를 되돌리는 수호자',
+      '날갯짓에 맞춰 긴 꼬리깃이 움직입니다.',
     )).toBeDefined()
     expect(preview).toHaveBeenCalledOnce()
     expect(preview).toHaveBeenCalledWith({
@@ -258,7 +258,7 @@ describe('character workshop', () => {
     const { workshop, opener, preview } = createWorkshopFixture()
     workshop.open(committedLoadout, opener as unknown as HTMLElement)
     const root = workshop.element as unknown as TestElement
-    const character = findControlForLabel(root, '캐릭터 형태')
+    const character = findControlForLabel(root, '캐릭터')
     const palette = findControlForLabel(root, '색상')
     const accessory = findControlForLabel(root, '장식')
 
@@ -288,7 +288,7 @@ describe('character workshop', () => {
     const { workshop, opener, apply } = createWorkshopFixture()
     workshop.open(committedLoadout, opener as unknown as HTMLElement)
     const root = workshop.element as unknown as TestElement
-    const character = findControlForLabel(root, '캐릭터 형태')
+    const character = findControlForLabel(root, '캐릭터')
     character.value = 'storm-white-tiger'
     character.dispatch('change')
 
@@ -302,7 +302,7 @@ describe('character workshop', () => {
     expect(fakeDocument.activeElement).toBe(opener)
   })
 
-  it('restores the committed preview when 돌아가기 cancels the draft', () => {
+  it('restores the committed preview when 취소 cancels the draft', () => {
     const { workshop, opener, preview, cancel } = createWorkshopFixture()
     workshop.open(committedLoadout, opener as unknown as HTMLElement)
     const root = workshop.element as unknown as TestElement
@@ -310,7 +310,7 @@ describe('character workshop', () => {
     palette.value = 'storm'
     palette.dispatch('change')
 
-    findByText(root, '돌아가기').dispatch('click')
+    findByText(root, '취소').dispatch('click')
 
     expect(preview).toHaveBeenLastCalledWith(committedLoadout)
     expect(cancel).toHaveBeenCalledOnce()
@@ -338,8 +338,8 @@ describe('character workshop', () => {
     workshop.open(committedLoadout, opener as unknown as HTMLElement)
     const root = workshop.element as unknown as TestElement
     const dialog = findByAttribute(root, 'role', 'dialog')
-    const first = findControlForLabel(root, '캐릭터 형태')
-    const last = findByText(root, '돌아가기')
+    const first = findControlForLabel(root, '캐릭터')
+    const last = findByText(root, '취소')
 
     last.focus()
     const forward = dialog.dispatch('keydown', new TestEvent({ key: 'Tab' }))

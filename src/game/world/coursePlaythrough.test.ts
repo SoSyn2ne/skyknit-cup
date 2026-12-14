@@ -6,7 +6,9 @@ import {
   stepFlight,
 } from '../flight/flightModel'
 import { progressCheckpoint } from '../race/courseProgress'
-import { SKYKNOT_COURSE, START_ANCHOR } from './course'
+import { fantasyGround, regionalCourse, type RaceRegion } from './raceRegion'
+import { regionObstacles } from './regionLandmarks'
+import { findSweptSphereCollision } from '../collision/obstacleCollision'
 
 const DT = 1 / 60
 
@@ -20,16 +22,17 @@ function wrapRadians(value: number): number {
 }
 
 describe('Skyknot course playthrough', () => {
-  it('completes all six checkpoints within the sprint window without boost', () => {
+  it.each<RaceRegion>(['valley','eldorado','fjord','forest','frost','ash'])('flies %s without boost or terrain contact', region => {
+    const {startAnchor,checkpoints} = regionalCourse(region)
     let flight = createInitialFlightState({
-      position: START_ANCHOR.position,
-      headingRadians: START_ANCHOR.headingRadians,
+      position: startAnchor.position,
+      headingRadians: startAnchor.headingRadians,
     })
     let nextCheckpointIndex = 0
     let completedAtSeconds: number | null = null
 
     for (let step = 0; step < 150 / DT; step += 1) {
-      const checkpoint = SKYKNOT_COURSE[nextCheckpointIndex]
+      const checkpoint = checkpoints[nextCheckpointIndex]
 
       if (checkpoint === undefined) {
         completedAtSeconds = step * DT
@@ -61,19 +64,25 @@ describe('Skyknot course playthrough', () => {
         DT,
       )
 
+      if (region !== 'valley') {
+        const {x,y,z} = flight.position
+        if (y-fantasyGround(region,x,z) < 1.2) throw Error('Ground contact at '+step)
+        const hit = findSweptSphereCollision(previousPosition,flight.position,1.2,regionObstacles[region])
+        if (hit) throw Error('Collision with '+hit.obstacleId)
+      }
       const progress = progressCheckpoint(
         previousPosition,
         flight.position,
         nextCheckpointIndex,
-        SKYKNOT_COURSE,
+        checkpoints,
         1.5,
       )
       nextCheckpointIndex = progress.nextCheckpointIndex
     }
 
-    expect(nextCheckpointIndex).toBe(SKYKNOT_COURSE.length)
+    expect(nextCheckpointIndex).toBe(checkpoints.length)
     expect(completedAtSeconds).not.toBeNull()
-    expect(completedAtSeconds ?? 0).toBeGreaterThanOrEqual(60)
+    expect(completedAtSeconds ?? 0).toBeGreaterThanOrEqual(region==='valley'?60:45)
     expect(completedAtSeconds ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(
       105,
     )
