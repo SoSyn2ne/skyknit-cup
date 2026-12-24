@@ -1,0 +1,33 @@
+shader_type sky;
+uniform vec3 toward_sun;
+uniform sampler2D wisps : filter_linear_mipmap, repeat_enable;
+void sky() {
+	vec3 d = EYEDIR;
+	float h = max(0.,d.y);
+	float dusk = max(dot(d.xz,toward_sun.xz),0.);
+	float rim = length(d-toward_sun);
+	vec3 sky = mix(vec3(.45,.19,.30),vec3(2.18,.244,.028),pow(dusk,3.));
+	sky = mix(sky,vec3(.019,.044,.187),smoothstep(.065,.31,h));
+	sky = mix(sky,vec3(.009,.017,.079),smoothstep(.26,.64,h));
+	vec2 uv = d.xz/(.13+h)*vec2(.173,.31);
+	float brush = textureLod(wisps,uv,.4).x;
+	float grain = textureLod(wisps,uv*3.7,1.).x;
+	float fire = textureLod(wisps,uv+vec2(.009,-.018),.2).x;
+	float soft = smoothstep(.46,.66,brush*.73+grain*.29);
+	vec3 shade = mix(vec3(.024,.036,.114),vec3(.228,.065,.139),dusk*.69);
+	vec3 firelight = mix(vec3(.62,.132,.138),vec3(2.28,.49,.079),pow(dusk,1.8));
+	float underlit = clamp((fire-brush)*3.9+.86-h*2.2,0.,1.);
+	vec3 banks = mix(shade,firelight,underlit);
+	sky = mix(sky,banks,soft*smoothstep(.03,.21,h)*.93);
+	float ring = .7 + .147*sin(d.x*4.+d.z*1.4)+.084*sin(d.z*8.-d.x*3.+TIME*.055);
+	float pillars = textureLod(wisps,d.xz*.62+vec2(TIME*.012,0.),.7).x;
+	float beam = h-ring*.76+.038*(pillars-.5);
+	float waves = .56+.33*cos(d.x*72.-d.z*42.+6.*pillars)+.11*cos(d.x*216.+d.z*131.+TIME*.37);
+	float aurora = exp(-abs(beam)*10.)*smoothstep(-.031,.022,beam)*(.35+.9*waves);
+	aurora += .49*exp(-abs(beam+.165)*32.)*smoothstep(-.185,-.16,beam)*waves;
+	float fluting = textureLod(wisps,d.xz*vec2(2.2,3.9),.15).x;
+	sky += mix(vec3(.002,1.23,.58),vec3(.078,.32,1.01),smoothstep(.01,.153,beam))*aurora*(.32+fluting)*(1.-.87*smoothstep(.4,.98,dusk)*smoothstep(.02,.21,.52-h));
+	sky += vec3(1.,.371,.066)*(.63*exp(-rim*4.6)+1.4*exp(-rim*12.)+2.3*exp(-rim*33.));
+	sky += vec3(8.6,3.3,.45)*(1.-smoothstep(.031,.032,rim));
+	COLOR = mix(sky,vec3(.09,.026,.093),smoothstep(0.,.24,-d.y));
+}

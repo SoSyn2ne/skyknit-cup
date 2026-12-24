@@ -23,3 +23,4 @@ Thumbs.db
 
 # Blender's automatic previous-save copies are reproducible from .blend sources.
 *.blend1
+godot/.godot/

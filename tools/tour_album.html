@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>열 개의 하늘 · 드래곤 레이스</title>
+<style>
+:root{--ink:#081821;--panel:#102734;--hint:#aec5ca;--line:#25424d;--gold:#ffcf7c;--paper:#f4f6f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.55 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+body>header,main,footer{max-width:1680px;margin:auto;padding-inline:max(4vw,env(safe-area-inset-left),env(safe-area-inset-right))}
+header,nav,.brand,.line,.tabs,.stats,.actions{display:flex;align-items:center;gap:12px}
+header,.line,footer{justify-content:space-between}
+header{padding-block:20px;flex-wrap:wrap}
+.brand{font-weight:850;letter-spacing:.02em}
+.brand svg{width:48px;color:var(--gold)}
+nav{gap:24px}
+button,a{font:inherit;color:inherit;background:none;border:none;cursor:pointer;text-decoration:none;padding:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+a,button{font-weight:650}
+a:hover,button:hover{color:var(--gold)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+nav a,nav button,footer a{font-size:14px}
+.play{gap:9px;padding-inline:16px;background:var(--gold);border-radius:6px;color:var(--ink)}
+.play:hover{color:var(--ink);filter:brightness(1.1)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,22%);gap:clamp(22px,2.2vw,40px);align-items:start}
+section,aside{min-width:0}
+h1,h2,p,dl,dd{margin:0}
+h1{font-size:clamp(1.3rem,2.1vw,2.25rem);letter-spacing:-.055em}
+h2{font-size:1.22rem;letter-spacing:-.03em}
+.muted,dt,small,footer,.position{color:var(--hint);font-size:14px}
+small{font-weight:500}
+.kicker{color:var(--gold);letter-spacing:.06em;font-weight:800;margin-right:10px}
+.line{min-height:59px;margin-bottom:12px}
+.tabs{gap:20px;justify-content:flex-end;min-width:0}
+.tabs button{position:relative;color:var(--hint);font-size:15px;white-space:nowrap}
+.tabs button[aria-pressed=true],.tabs button:hover{color:var(--gold)}
+.tabs button[aria-pressed=true]::after{content:"";position:absolute;bottom:1px;left:0;right:0;height:3px;background:currentColor}
+.stage{background:#030b0d;width:100%;aspect-ratio:16/9;display:grid;overflow:hidden}
+.stage>*{grid-area:1/1;min-width:0;min-height:0}
+.stage img,.stage video{width:100%;height:100%;object-fit:contain;display:block}
+.stage>a{display:block;cursor:zoom-in}
+[hidden]{display:none!important}
+.details{padding-block:18px 12px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
+#goal{font-weight:700;font-size:1.09rem}
+#goal span{color:var(--gold);font-weight:600;margin-right:10px}
+#detail{margin-top:6px}
+.stats{gap:26px}
+.stats dt{font-size:13px}
+.stats dd{font-size:1.32rem;font-weight:800;white-space:nowrap}
+.actions{gap:22px;border-top:1px solid var(--line);flex-wrap:wrap}
+.actions a{font-size:14px}
+#courses{display:grid;gap:3px}
+#courses button{width:100%;padding:6px 6px 6px 10px;justify-content:flex-start;gap:12px;text-align:left;border-left:3px solid transparent;min-height:63px}
+#courses button[aria-current=true]{background:var(--panel);border-left-color:var(--gold);color:var(--gold)}
+#courses img{width:clamp(78px,6.6vw,104px);aspect-ratio:16/9;object-fit:cover}
+#courses span{min-width:0;display:block}
+#courses strong{font-size:15px}
+#courses small{display:block;font-size:12px}
+#courses b{color:var(--hint);font-size:.81em;margin-right:6px}
+footer{display:flex;align-items:center;margin:26px auto;padding-block:16px;border-top:1px solid var(--line);gap:15px;flex-wrap:wrap}
+footer p{max-width:62em}
+dialog{width:min(94vw,1620px);padding:0 14px 14px;border:none;background:var(--ink);color:var(--paper);max-height:97dvh}
+dialog::backdrop{background:#02090de8}
+dialog .line{margin-bottom:0}
+dialog img{max-height:80dvh;max-width:100%;height:auto;margin:auto;display:block}
+dialog button{min-width:44px;color:var(--gold)}
+#status{color:var(--gold)}
+@media(max-width:1100px){
+ main{grid-template-columns:1fr}
+ #courses{grid-template-columns:repeat(3,1fr)}
+ aside .line{margin-bottom:4px}
+ nav{gap:16px}
+}
+@media(max-width:800px){
+ header{padding-block:10px;gap:4px}
+ .brand{font-size:15px}
+ nav{order:3;width:100%;gap:22px;flex-wrap:wrap}
+ #courses{grid-template-columns:repeat(2,1fr)}
+ .line{min-height:44px;margin-bottom:6px}
+ .tabs{gap:18px}
+ .stats{justify-content:flex-start;gap:22px}
+ .stats dd{font-size:1.09rem}
+ .details{gap:10px}
+ footer{display:block}
+}
+@media(max-width:610px){
+ section>.line{align-items:start;flex-direction:column;gap:0}
+ .tabs{width:100%;justify-content:space-between;gap:5px}
+ .tabs button{font-size:14px}
+ #courses{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px;gap:6px}
+ #courses button{width:154px;flex-shrink:0;scroll-snap-align:start;display:block;padding:5px 6px;border:0;border-bottom:3px solid transparent}
+ #courses button[aria-current=true]{border-color:var(--gold)}
+ #courses strong{font-size:14px}
+ #courses img{width:100%}
+ .stats{width:100%;justify-content:space-between;gap:10px}
+ nav{justify-content:space-between;gap:8px}
+ .actions{gap:15px}
+ nav a,nav button,.actions a{font-size:13px}
+ .brand svg{width:38px}
+ .play{padding-inline:9px;font-size:13px}
+ .stage{margin-inline:-4vw;width:100vw}
+ footer{margin-top:14px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 64 36" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M1 9q19 0 31 21Q44 9 63 9M7 18l14 8m36-8-14 8"/><circle cx="32" cy="10" r="7"/></svg>드래곤 레이스</div>
+ <nav aria-label="비교 이미지"><button data-board="maps">전체 코스</button><button data-board="cast">세 수호수</button><button data-board="wardrobe">외형 보상</button><a href="검증결과.md">검증 기록</a></nav>
+ <a class="play" href="DragonRace-WorldTour-Windows-x64.zip" download>Windows ZIP <span aria-hidden="true">↓</span></a>
+</header>
+<main>
+ <section aria-label="코스별 자료">
+  <div class="line">
+   <h1 aria-live="polite"><span class="kicker" id="order"></span><span id="name"></span></h1>
+   <div class="tabs" role="group" aria-label="자료 선택">
+    <button data-view="clip">한 바퀴 영상</button><button data-view="shot">비행 화면</button>
+    <button data-view="chart">지도와 고도</button><button data-view="concept">원화</button>
+   </div>
+  </div>
+  <div class="stage">
+   <video id="film" playsinline controls preload="none" muted></video>
+   <a href="#" id="enlarge" hidden target="_blank" rel="noopener"><img id="still" alt=""></a>
+  </div>
+  <p id="status" role="status" hidden>영상을 열 수 없습니다. 아래에서 원본 MP4를 열어 주세요.</p>
+  <div class="details">
+   <div><p id="goal"><span>지역 도전</span><b id="challenge"></b></p><p class="muted" id="detail"></p></div>
+   <dl class="stats">
+    <div><dt>기본 1랩</dt><dd id="cruise"></dd></div>
+    <div><dt>목표 시간</dt><dd id="target"></dd></div>
+    <div><dt>투어 기록</dt><dd id="time"></dd></div>
+   </dl>
+  </div>
+  <div class="actions"><a id="watch" target="_blank" rel="noopener">원본 MP4 ↗</a><a id="route" target="_blank" rel="noopener">지도 PNG ↗</a><a href="Windows/README-ko.md">한국어 조작법 ↗</a></div>
+ </section>
+ <aside aria-label="코스 목록">
+  <div class="line"><h2>열 개의 하늘</h2><span class="position" id="total"></span></div>
+  <div id="courses"></div>
+ </aside>
+</main>
+<footer>
+ <p>실행 중인 게임에서 촬영한 자동 조향 영상입니다. 투어는 도전 경로와 가속을 사용합니다. 원화는 제작용 그림으로 따로 표시했습니다.</p>
+ <a href="media/atlas.jpg" target="_blank" rel="noopener">열 코스 큰 이미지 ↗</a>
+</footer>
+<dialog id="gallery"><div class="line"><h2 id="caption"></h2><div class="actions"><a target="_blank" rel="noopener" id="original">크게 보기 ↗</a><button id="close" aria-label="비교 이미지 닫기" title="닫기 (Esc)">닫기</button></div></div><img id="board" alt=""></dialog>
+<script>
+const courses = /*COURSES*/[];
+const el = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const serial = n => String(n+1).padStart(2,'0');
+const distance = metres => (metres/1000).toFixed(2)+' km';
+const stamp = seconds => Math.floor(seconds/60)+':'+(seconds%60).toFixed(2).padStart(5,'0');
+let current=-1, view='clip';
+const video=el('film'), gallery=el('gallery');
+const tabs=all('[data-view]');
+function show(index,nextView){
+ const row=courses[index], dir='media/'+row.key+'/';
+ const files={clip:dir+row.key+'.mp4',shot:dir+'flight.jpg',chart:dir+row.key+'-route.png',concept:'concepts/'+row.key+'.png'};
+ const changed=index!==current;
+ current=index;
+ view=nextView==='concept'&&!row.concept?'shot':nextView;
+ if(changed||view!=='clip')video.pause();
+ if(changed){
+  el('order').textContent=serial(index);
+  el('name').textContent=row.label;
+  el('challenge').textContent=row.challenge;
+  el('detail').textContent=distance(row.metres)+'   ·   관문 '+row.gates+'개   ·   '+row.width+' × '+row.height+'   ·   '+Math.round(row.frames/30)+'초';
+  el('target').textContent=stamp(row.target);
+  el('time').textContent=stamp(row.skill);
+  el('cruise').textContent=stamp(row.one);
+  el('route').href=files.chart;
+  el('watch').href=files.clip;
+  video.poster=files.shot;
+  video.src=files.clip;
+  video.setAttribute('aria-label',row.label+' 한 바퀴');
+  el('status').hidden=true;
+  all('#courses button').forEach((b,n)=>b.setAttribute('aria-current',String(n===index)));
+ }
+ tabs.forEach(b=>{
+  b.hidden=b.dataset.view==='concept'&&!row.concept;
+  b.setAttribute('aria-pressed',String(b.dataset.view===view));
+ });
+ const image=view!=='clip';
+ video.hidden=image;
+ el('enlarge').hidden=!image;
+ if(image){
+  el('enlarge').href=files[view];
+  el('still').src=files[view];
+  el('still').alt=row.label+' '+tabs.find(b=>b.dataset.view===view).textContent;
+ }
+}
+courses.forEach((row,i)=>{
+ const button=document.createElement('button');
+ const img=document.createElement('img');
+ img.alt='';img.src='media/'+row.key+'/flight.jpg';
+ const caption=document.createElement('span'), title=document.createElement('strong'), number=document.createElement('b');
+ number.textContent=serial(i);
+ title.append(number,row.label);
+ const note=document.createElement('small');
+ note.textContent=distance(row.metres)+'  ·  관문 '+row.gates;
+ caption.append(title,note); button.append(img,caption);
+ button.addEventListener('click',()=>{
+  show(i,view);
+  if(matchMedia('(max-width:1100px)').matches)document.querySelector('main').scrollIntoView({block:'start'});
+ });
+ el('courses').append(button);
+});
+el('total').textContent=distance(courses.reduce((sum,c)=>sum+c.metres,0));
+tabs.forEach(b=>b.addEventListener('click',()=>show(current,b.dataset.view)));
+all('[data-board]').forEach(b=>b.addEventListener('click',()=>{
+ video.pause();
+ el('caption').textContent=b.textContent;
+ el('board').src=el('original').href='media/'+b.dataset.board+'.jpg';
+ el('board').alt=b.textContent;
+ gallery.showModal();
+}));
+el('close').onclick=()=>gallery.close();
+video.addEventListener('error',()=>{el('status').hidden=false});
+show(0,'clip');
+</script>
+</body>
+</html>
