@@ -1,0 +1,165 @@
+{
+  "name": "wind",
+  "label": "El Dorado / lake wind",
+  "type": "graph",
+  "parameters": {},
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "connections": [
+    {
+      "from": "fbm0",
+      "from_port": 0,
+      "to": "gusts",
+      "to_port": 0
+    },
+    {
+      "from": "fbm1",
+      "from_port": 0,
+      "to": "gusts",
+      "to_port": 1
+    },
+    {
+      "from": "fbm2",
+      "from_port": 0,
+      "to": "gusts",
+      "to_port": 2
+    },
+    {
+      "from": "gusts",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "name": "fbm0",
+      "type": "fbm",
+      "seed_int": 8762,
+      "seed_locked": true,
+      "node_position": {
+        "x": -880,
+        "y": -300
+      },
+      "parameters": {
+        "noise": 0,
+        "folds": 0,
+        "iterations": 5,
+        "persistence": 0.52,
+        "scale_x": 4,
+        "scale_y": 7
+      }
+    },
+    {
+      "name": "fbm1",
+      "type": "fbm",
+      "seed_int": 9694,
+      "seed_locked": true,
+      "node_position": {
+        "x": -880,
+        "y": 80
+      },
+      "parameters": {
+        "noise": 1,
+        "folds": 0,
+        "iterations": 4,
+        "persistence": 0.52,
+        "scale_x": 8,
+        "scale_y": 32
+      }
+    },
+    {
+      "name": "fbm2",
+      "type": "fbm",
+      "seed_int": 10626,
+      "seed_locked": true,
+      "node_position": {
+        "x": -880,
+        "y": 460
+      },
+      "parameters": {
+        "noise": 1,
+        "folds": 0,
+        "iterations": 4,
+        "persistence": 0.52,
+        "scale_x": 19,
+        "scale_y": 29
+      }
+    },
+    {
+      "name": "gusts",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -420,
+        "y": 0
+      },
+      "shader_model": {
+        "name": "Lake gusts",
+        "shortdesc": "Lake gusts",
+        "longdesc": "Horizontal gusts with turbulent micro ripples",
+        "code": "",
+        "global": "",
+        "instance": "float $(name)_gusts(vec2 pt) {\nfloat flow = $swell(pt);\nvec2 p = pt+vec2(0.0,0.043*(flow-0.5));\nfloat band = $wind(vec2(p.x,p.y*3.0));\nfloat ripple = $capillary(vec2(p.x,p.y*8.0));\nfloat coverage = smoothstep(0.23,0.79,flow);\nreturn clamp(0.18+0.54*coverage+(0.55+0.85*coverage)*(band-0.5)+0.48*(ripple-0.5),0.0,1.0);\n}",
+        "inputs": [
+          {
+            "name": "swell",
+            "type": "f",
+            "label": "swell",
+            "default": "0.5",
+            "function": true
+          },
+          {
+            "name": "wind",
+            "type": "f",
+            "label": "wind",
+            "default": "0.5",
+            "function": true
+          },
+          {
+            "name": "capillary",
+            "type": "f",
+            "label": "capillary",
+            "default": "0.5",
+            "function": true
+          }
+        ],
+        "parameters": [],
+        "outputs": [
+          {
+            "type": "f",
+            "f": "$(name)_gusts($(uv))"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "size": 10,
+        "albedo_color": {
+          "a": 1,
+          "b": 1,
+          "g": 1,
+          "r": 1,
+          "type": "Color"
+        },
+        "metallic": 0,
+        "roughness": 1,
+        "normal": 1,
+        "ao": 1,
+        "depth_scale": 1,
+        "sss": 0,
+        "emission_energy": 1
+      },
+      "export_paths": {}
+    }
+  ]
+}
