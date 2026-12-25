@@ -24,6 +24,12 @@ common/physics_ticks_per_second=60
 [rendering]
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.web="gl_compatibility"
+anti_aliasing/quality/msaa_3d.web=2
+lights_and_shadows/directional_shadow/size.web=2048
+limits/opengl/max_lights_per_object.web=4
+limits/opengl/max_renderable_lights.web=16
+limits/opengl/max_renderable_decals.web=1
 anti_aliasing/quality/msaa_3d.mobile=0
 lights_and_shadows/directional_shadow/size.mobile=1024
 textures/vram_compression/import_etc2_astc=true

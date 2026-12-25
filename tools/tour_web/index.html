@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=contain,user-scalable=no">
+    <meta name="theme-color" content="#121421">
+    <meta name="description" content="드래곤, 봉황, 백호와 함께 열 개의 하늘길을 날아보세요. 설치 없이 브라우저에서 플레이하는 드래곤 레이스.">
+    <title>드래곤 레이스</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffc668' d='M0 6l11 5 3 11L4 14zm32 0-11 5-3 11 10-8zM16 2l4 7-4 20-4-20z'/%3E%3C/svg%3E">
+    <style>__TOUR_STYLE__</style>
+    <link rel="license" href="GODOT-LICENSE.txt">
+    <link rel="license" href="GODOT-COPYRIGHT.txt">
+    <link rel="license" href="OFL.txt">
+  </head>
+  <body>
+    <canvas id="game" tabindex="0" aria-label="드래곤 레이스 게임"></canvas>
+    <button id="browse" aria-haspopup="dialog" aria-controls="picker" hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/>
+      </svg>코스 목록
+    </button>
+    <dialog id="picker" aria-labelledby="courses-label">
+      <header>
+        <h2 id="courses-label">자유 비행</h2>
+        <button id="close" aria-label="코스 목록 닫기" title="닫기">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" d="m3 3 14 14M17 3 3 17"/>
+          </svg>
+        </button>
+      </header>
+      <div id="courses"></div>
+    </dialog>
+    <main id="cover">
+      <section>
+        <div class="brand">
+          <svg width="60" height="32" viewBox="0 0 60 32" aria-hidden="true">
+            <path fill="currentColor" d="M0 2l23 6 3 8-16-6zM9 13l17 6 2 8-10-5zm51-11L37 8l-3 8 16-6zM51 13l-17 6-2 8 10-5zM30 0l5 6-5 17-5-17z"/>
+          </svg>
+          <h1>드래곤 레이스</h1>
+        </div>
+        <div class="row"><span id="status" role="status">하늘길을 여는 중</span><span id="percent"></span></div>
+        <progress value="0" max="100" aria-label="게임 준비"></progress>
+        <div id="actions" hidden>
+          <button id="retry">다시 시도</button>
+          <button id="back" hidden>돌아가기</button>
+        </div>
+        <noscript>플레이하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+      </section>
+    </main>
+    <script type="application/json" id="manifest">__TOUR_MANIFEST__</script>
+    <script src="godot.js"></script>
+    <script>__TOUR_BOOT__</script>
+  </body>
+</html>

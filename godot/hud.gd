@@ -5,7 +5,7 @@ const GOLD := Color("ffda80")
 const PAPER := Color("fff8e2")
 const INK := Color("0a2227")
 const FADE := Color(.015,.058,.067,.90)
-var font := SystemFont.new()
+var font: Font
 var race: Course
 var host
 var target := Vector2.ZERO
@@ -17,8 +17,17 @@ var reduced_motion := false
 var map_line := PackedVector2Array()
 
 func _ready() -> void:
-	font.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo"])
-	font.font_weight = 700
+	if OS.has_feature("web"):
+		# Browser sandboxes cannot enumerate the user's installed fonts.
+		var bundled := FontFile.new()
+		bundled.data = FileAccess.get_file_as_bytes("res://".path_join("NanumGothic-Bold.ttf"))
+		bundled.fallbacks = [ThemeDB.fallback_font]
+		font = bundled
+	else:
+		var system := SystemFont.new()
+		system.font_names = PackedStringArray(["Malgun Gothic","Noto Sans CJK KR","Apple SD Gothic Neo"])
+		system.font_weight = 700
+		font = system
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

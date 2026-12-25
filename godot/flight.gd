@@ -47,10 +47,15 @@ var benchmark := "--benchmark" in OS.get_cmdline_user_args()
 var recording := "--tour" in OS.get_cmdline_user_args()
 var qa := "--capture" in OS.get_cmdline_user_args() or benchmark or recording
 var initial_course := Catalog.requested(OS.get_cmdline_user_args())
+const WebTour = preload("res://tour/web_tour.gd")
+var web: WebTour
 var probe := preload("res://lap_probe.gd").new()
 var sight := Vector3.FORWARD
 
 func _ready() -> void:
+	if OS.has_feature("web") and JavaScriptBridge.get_interface("DragonTour"):
+		web = WebTour.new()
+		add_child(web)
 	add_child(fx)
 	add_child(sound)
 	sound.output=not qa and DisplayServer.get_name()!="headless"
@@ -66,6 +71,7 @@ func _ready() -> void:
 	if not body.equip(id,profile.gear): body.equip(Profile.GUARDIANS[0],0)
 	hud=preload("res://tour/touch_hud.gd").new() if phone else Hud.new()
 	hud.host = self
+	if web: hud.reduced_motion = web.shell.reducedMotion
 	camera.fov = 58
 	camera.far = 1650
 	camera.near = .25
@@ -107,7 +113,7 @@ func _ready() -> void:
 func resize_phone() -> void:
 	var pixels:=Vector2(get_window().size)
 	var usable:=Rect2(Vector2.ZERO,pixels)
-	if OS.has_feature("mobile"):
+	if OS.has_feature("mobile") and not OS.has_feature("web"):
 		usable=Rect2(DisplayServer.get_display_safe_area())
 		usable.position-=Vector2(DisplayServer.window_get_position())
 	var view:=get_viewport()
@@ -129,8 +135,10 @@ func back_phone() -> void:
 		get_tree().quit()
 
 
-func select_course(id: String) -> void:
+func select_course(id: String, as_tour := touring) -> void:
 	if (race and race.running) or not Catalog.BOOK.has(id): return
+	if web and not await web.open(id): return
+	touring = as_tour
 	get_window().title = "드래곤 레이스 · " + Catalog.BOOK[id].title
 	var laps := 1 if touring else free_laps
 	var save := race.save_enabled if race else not qa and DisplayServer.get_name() != "headless"
@@ -146,6 +154,7 @@ func select_course(id: String) -> void:
 		world = load(race.route.world_path).new()
 		world.route = race.route
 		add_child(world)
+		if web: web.light_course(id,world)
 		if phone:budget_lights()
 	race.records_path = records_directory.path_join("el-dorado.cfg")
 	race.touring = touring
@@ -165,6 +174,7 @@ func select_course(id: String) -> void:
 	rush = 0.
 	airflow.hide()
 	update_view()
+	if web: web.entered(id)
 
 func budget_lights() -> void:
 	# Keep the main camera horizon and gameplay geometry. Reduce the area
@@ -198,9 +208,8 @@ func prepare_run() -> void:
 
 func toggle_tour() -> void:
 	if race.running: return
-	touring = not touring
 	var index := mini(profile.opened(),Catalog.ids().size()-1)
-	select_course(Catalog.ids()[index] if touring else race.route.id)
+	select_course(Catalog.ids()[index] if not touring else race.route.id, not touring)
 
 func cycle(direction: int) -> void:
 	if race.running: return
@@ -276,7 +285,7 @@ func pad_changed(id:int,connected:bool) -> void:
 	hud.queue_redraw()
 
 func _input(event:InputEvent) -> void:
-	if qa or not race:return
+	if qa or not race or (web and web.busy):return
 	if phone and (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		if pad.active:
 			if race.drift.side: race.drift.cancel()
@@ -295,7 +304,7 @@ func _input(event:InputEvent) -> void:
 	if key!=KEY_NONE:command(key)
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if qa or not event.is_pressed() or event.is_echo(): return
+	if qa or not race or (web and web.busy) or not event.is_pressed() or event.is_echo(): return
 	if pad.active and race.drift.side: race.drift.cancel()
 	pad.release()
 	command(event.keycode)
@@ -386,11 +395,11 @@ func axis(positive: Key, alt: Key, negative: Key, other: Key) -> float:
 	return float(Input.is_physical_key_pressed(positive) or Input.is_key_pressed(alt)) - float(Input.is_physical_key_pressed(negative) or Input.is_key_pressed(other))
 
 func _physics_process(dt: float) -> void:
-	if qa: return
+	if qa or not race or (web and web.busy): return
 	if pad.active:
 		advance(dt,pad.stick(),pad.boost,pad.brake)
 		return
-	if phone:
+	if phone and (not web or touch.stick != Vector2.ZERO or touch.boost or touch.brake):
 		advance(dt,touch.stick,touch.boost,touch.brake)
 		return
 	var stick := Vector2(axis(KEY_D,KEY_RIGHT,KEY_A,KEY_LEFT), axis(KEY_W,KEY_UP,KEY_S,KEY_DOWN))

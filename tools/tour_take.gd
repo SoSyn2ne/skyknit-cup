@@ -240,6 +240,17 @@ func run() -> void:
 		quit()
 		return
 	if mode == "menu":
+		if scenario == "web":
+			# Match the browser test's 400 ms of idle animation per selection.
+			var ids := Catalog.ids()
+			for i in ids.size():
+				flight.select_course(ids[i])
+				for tick in 24: flight.advance(DT, Vector2.ZERO, false)
+				await waiting(3)
+				await capture("m%d-%s" % [i, ids[i]])
+			print("PASS menu shots=", shots)
+			quit()
+			return
 		if scenario=="touch":
 			await touch_menu()
 			return
