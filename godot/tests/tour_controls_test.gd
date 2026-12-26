@@ -23,6 +23,7 @@ func mount() -> void:
 	game.pace = Pace.new(test_root)
 	game.records_directory = test_root
 	root.add_child(game)
+	assert(game.has_method("toggle_tour"), "no world tour controls")
 	game.set_physics_process(false)
 	assert(not game.race.save_enabled)
 	game.race.save_enabled = true
@@ -47,13 +48,6 @@ func lap(skilled: bool) -> void:
 	print("PASS ",r.record_key()," ",r.elapsed," gained ",game.awarded," PB ",r.best," visible ",visible)
 
 func run() -> void:
-	var probe = Game.instantiate()
-	if not probe.has_method("toggle_tour"):
-		probe.free()
-		printerr("FAILED no world tour controls")
-		quit(1)
-		return
-	probe.free()
 	test_root = OS.get_cmdline_user_args()[0].path_join("campaign-%d"%OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(test_root)
 	mount()
