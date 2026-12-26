@@ -8,7 +8,6 @@ var paint := preload("res://tour/web_paint.gd").new()
 var mounted := {}
 var busy := false
 var can_pick := false
-var warm_hall := true
 
 func _ready() -> void:
 	get_tree().node_added.connect(paint.added)
@@ -50,20 +49,40 @@ func entered(id: String) -> void:
 	if not busy:
 		if shell.current != id: shell.entered(id)
 		return
-	if id == "eldorado" and warm_hall:
-		# Seeing the torch-lit hall for the first time can block WebGL for
-		# seconds. Compile that variant behind the cover, before the clock runs.
-		warm_hall = false
+	# Only new packs reach this point. Draw expensive variants under the
+	# cover without changing the race clock, player or checkpoints.
+	if id in ["eldorado", "frost", "meadow"]:
 		var game := get_parent()
 		var cam: Camera3D = game.camera
 		var original := cam.global_transform
-		var env: Environment = game.world.get_world_3d().environment
-		cam.global_position = Vector3(0,196,-780)
-		cam.look_at(Vector3(-10,196,-890))
-		game.world.hall.approach(cam.global_position,env)
-		await RenderingServer.frame_post_draw
-		game.world.hall.approach(game.race.pos,env)
+		match id:
+			"eldorado":
+				var env: Environment = game.world.get_world_3d().environment
+				cam.global_position = Vector3(0,196,-780)
+				cam.look_at(Vector3(-10,196,-890))
+				game.world.hall.approach(cam.global_position,env)
+				await RenderingServer.frame_post_draw
+				game.world.hall.approach(game.race.pos,env)
+			"frost":
+				# The turn towards the bell tower reveals new material variants.
+				var route = game.race.route
+				cam.global_position = route.point(1308.) + Vector3.UP * 8.
+				cam.look_at(route.point(1375.))
+				game.world.frame_view(cam,game.race)
+				await RenderingServer.frame_post_draw
+			"meadow":
+				# The first wind marker normally stays hidden until the ridge.
+				var marker: Node3D = game.stream.pennants[0]
+				var was_visible: bool = game.stream.visible
+				cam.global_position = marker.global_position - game.race.goals.normals[0] * 48.
+				cam.look_at(marker.global_position)
+				game.stream.show()
+				marker.show()
+				await RenderingServer.frame_post_draw
+				marker.hide()
+				game.stream.visible = was_visible
 		cam.global_transform = original
+		if id == "frost": game.world.frame_view(cam,game.race)
 	await RenderingServer.frame_post_draw
 	busy = false
 	shell.entered(id)
