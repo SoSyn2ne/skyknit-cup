@@ -42,7 +42,11 @@ func _initialize() -> void:
 	var loaded := Profile.new(path)
 	assert(loaded.load_profile() and loaded.total() == 30 and loaded.opened() == 9)
 	assert(loaded.guardian == "storm-white-tiger" and loaded.gear == 7)
-	print("PASS 30 stars, gear thresholds, resume, replay and combined gear")
+	# Future courses beyond 10 (40+ stars) must never overflow the 3-item gear bitmask.
+	for k in 4: loaded._stars["bonus-future-%d"%k] = Profile.ALL
+	assert(loaded.total() == 42 and loaded.unlocked_gear() == Profile.ALL)
+	for k in 4: loaded._stars.erase("bonus-future-%d"%k)
+	print("PASS 30 stars, gear thresholds, overflow cap, resume, replay and combined gear")
 
 	var broken := ConfigFile.new()
 	assert(broken.load(path) == OK)

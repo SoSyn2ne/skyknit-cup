@@ -1,10 +1,11 @@
 /* global Engine, document, window, location, navigator, history, URL, requestAnimationFrame, matchMedia, DecompressionStream, Blob, Response, fetch, AbortSignal, URLSearchParams, console */
 'use strict'
 
-const { packs, wasm } = JSON.parse(document.getElementById('manifest').textContent)
+const { packs, wasm, engine: engineHash } = JSON.parse(document.getElementById('manifest').textContent)
 const params = new URLSearchParams(location.search)
 const course = params.get('course')
-const first = course !== 'core' && Object.hasOwn(packs, course) ? course : 'lava'
+const requested = course !== 'core' && Object.hasOwn(packs, course)
+let first = requested ? course : 'lava'
 const canvas = document.getElementById('game')
 const cover = document.getElementById('cover')
 const progress = document.querySelector('progress')
@@ -16,6 +17,7 @@ const back = document.getElementById('back')
 const browse = document.getElementById('browse')
 const picker = document.getElementById('picker')
 const courses = document.getElementById('courses')
+const offline = document.getElementById('offline')
 let engine
 let transition = 0
 
@@ -56,10 +58,23 @@ function failure(message, again = () => location.reload(), cancel) {
   retry.focus({ preventScroll: true })
 }
 
+async function markCourses() {
+  offline.hidden = navigator.onLine
+  const saved = await window.tourApp.savedCourses(packs, engineHash)
+  for (const button of courses.children) {
+    const stored = saved.includes(button.value)
+    button.toggleAttribute('data-saved', stored)
+    button.disabled = !navigator.onLine && !stored && button.value !== window.DragonTour.current
+  }
+}
+
 async function download(id, notify) {
+  if (id !== 'core' && !navigator.onLine && !(await window.tourApp.savedCourses(packs, engineHash)).includes(id)) {
+    throw Error('Course not saved')
+  }
   const file = packs[id]
   const response = await fetch(file.url, { signal: AbortSignal.timeout(180000) })
-  if (!response.ok) throw Error('HTTP ' + response.status)
+  if (response.status !== 200) throw Error('HTTP ' + response.status)
   const reader = response.body.getReader()
   const bytes = new Uint8Array(file.bytes)
   let offset = 0
@@ -98,7 +113,6 @@ window.DragonTour = {
       button.textContent = name
       const photo = document.createElement('img')
       photo.alt = ''
-      photo.loading = 'lazy'
       photo.src = id + '.jpg'
       button.append(photo)
       button.onclick = () => {
@@ -108,11 +122,17 @@ window.DragonTour = {
       courses.append(button)
     }
     browse.onclick = () => {
+      markCourses()
       picker.showModal()
-      courses.querySelector('[aria-current]')?.focus()
+      courses.querySelector('[aria-current]')?.focus({ preventScroll: true })
     }
     document.getElementById('close').onclick = () => picker.close()
-    picker.onclose = () => canvas.focus({ preventScroll: true })
+    picker.onclose = () => {
+      window.tourApp.closeHelp()
+      canvas.focus({ preventScroll: true })
+    }
+    window.addEventListener('online', markCourses)
+    window.addEventListener('offline', markCourses)
   },
   offer(allowed) {
     browse.hidden = !allowed
@@ -132,7 +152,8 @@ window.DragonTour = {
         this.waiting = false
       } catch (err) {
         console.warn('Course unavailable', err.message)
-        failure('코스를 받지 못했어요. 연결을 확인해 주세요.', start, () => {
+        const message = navigator.onLine ? '코스를 받지 못했어요. 연결을 확인해 주세요.' : '아직 저장하지 않은 코스예요. 인터넷에 연결해 주세요.'
+        failure(message, start, () => {
           this.cancelled = true
           this.waiting = false
           hide()
@@ -169,6 +190,14 @@ async function startGame() {
     failure('이 게임에는 WebGL 2와 최신 브라우저가 필요해요. 하드웨어 가속을 확인해 주세요.')
     return
   }
+  await window.tourApp.ready
+  if (!requested && !navigator.onLine) {
+    const saved = await window.tourApp.savedCourses(packs, engineHash)
+    if (saved.length && !saved.includes(first)) {
+      first = saved[0]
+      show(first, '저장된 코스를 여는 중')
+    }
+  }
   const total = packs.core.bytes + packs[first].bytes + wasm
   let initialized = false
   const received = { core: 0, map: 0, wasm: 0 }
@@ -200,7 +229,16 @@ async function startGame() {
 
 canvas.addEventListener('webglcontextlost', () => failure('그래픽 연결이 끊겼어요. 게임을 다시 열어 주세요.'))
 show(first, '하늘길을 여는 중')
-startGame().catch(err => {
+startGame().catch(async err => {
   console.warn('Start failed', err.message)
-  failure('게임을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.')
+  const saved = await window.tourApp.savedCourses(packs, engineHash)
+  const other = saved.find(id => id !== first)
+  if (other && !saved.includes(first)) {
+    back.textContent = '저장된 코스 열기'
+    failure('이 코스를 받으려면 인터넷에 연결해 주세요.', undefined, () => {
+      location.replace('?course=' + other)
+    })
+  } else {
+    failure('게임을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.')
+  }
 })

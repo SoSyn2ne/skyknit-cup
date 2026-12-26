@@ -1,5 +1,13 @@
 """Exercise web export boundaries without starting a browser or an editor."""
+from contextlib import redirect_stdout
+import hashlib
+from io import StringIO
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
 import unittest
+from zipfile import ZipFile
 
 from tools import world_tour_web as web
 
@@ -60,6 +68,51 @@ void fragment() {
         for wrong in ("", line * 2):
             with self.assertRaises(ValueError):
                 web.web_runtime(wrong)
+
+    def test_installable_tour_is_self_contained_and_updates_with_the_build(self):
+        with TemporaryDirectory() as folder:
+            work = Path(folder)
+            template = work / "engine.zip"
+            with ZipFile(template, "w") as engine:
+                for name in web.WORKLETS:
+                    engine.writestr(name, "worklet")
+                engine.writestr("godot.js", 'preloader.loadPromise(`${loadPath}.wasm`, size, true)')
+                engine.writestr("godot.wasm", b"engine")
+            for key in ("core", *web.COURSES):
+                (work / (key + ".pck")).write_bytes(key.encode())
+            out = work / "play"
+            with redirect_stdout(StringIO()):
+                web.publish(work, template, out)
+            html = (out / "index.html").read_text(encoding="utf-8")
+            self.assertIn('rel="manifest" href="manifest.webmanifest"', html)
+            self.assertIn('rel="apple-touch-icon" href="apple-touch-icon.png"', html)
+            self.assertNotIn("__TOUR_", html)
+            app = json.loads((out / "manifest.webmanifest").read_text(encoding="utf-8"))
+            # Relative IDs resolve against the host root. Inherit the subpath from start_url.
+            self.assertNotIn("id", app)
+            self.assertEqual([app[k] for k in ("start_url", "scope")], ["./"] * 2)
+            self.assertEqual(app["display"], "standalone")
+            self.assertEqual(app["orientation"], "landscape")
+            self.assertEqual(app["name"], "드래곤 레이스")
+            sizes = {(icon["sizes"], icon["purpose"]) for icon in app["icons"]}
+            self.assertTrue({("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= sizes)
+            for icon in app["icons"] + [{"src": "apple-touch-icon.png", "sizes": "180x180"}]:
+                pixels = (out / icon["src"]).read_bytes()
+                self.assertEqual(pixels[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual("%dx%d" % struct.unpack(">II", pixels[16:24]), icon["sizes"])
+            worker = (out / "sw.js").read_text(encoding="utf-8")
+            self.assertNotIn("__TOUR_", worker)
+            for asset in (*web.WORKLETS, "index.html", "godot.js", "manifest.webmanifest"):
+                self.assertIn(asset, worker)
+            for binary in out.glob("*.bin"):
+                self.assertIn(binary.name, worker)
+                self.assertIn(hashlib.sha256(binary.read_bytes()).hexdigest(), worker)
+            with redirect_stdout(StringIO()):
+                web.publish(work, template, out)
+                self.assertEqual(worker, (out / "sw.js").read_text(encoding="utf-8"))
+                (work / "forest.pck").write_bytes(b"new forest")
+                web.publish(work, template, out)
+            self.assertNotEqual(worker, (out / "sw.js").read_text(encoding="utf-8"))
 
     def test_web_shader_preserves_data_and_applies_transfer_once(self):
         source = "shader_type spatial;\nvoid fragment(){ALBEDO=COLOR.rgb; EMISSION=vec3(4.); ROUGHNESS=.8;}"

@@ -141,6 +141,7 @@ def publish(work, template, out):
         (out / "godot.js").write_text(js, encoding="utf-8", newline="\n")
         wasm = gzip.compress(engine.read("godot.wasm"), compresslevel=6, mtime=0)
         (out / "godot.wasm.bin").write_bytes(wasm)
+    binaries = {"godot.wasm.bin": hashlib.sha256(wasm).hexdigest()}
     packs = {}
     for name in ("core", *COURSES):
         data = (work / f"{name}.pck").read_bytes()
@@ -148,18 +149,41 @@ def publish(work, template, out):
         digest = hashlib.sha256(packed).hexdigest()
         filename = f"{name}-{digest[:16]}.bin"
         (out / filename).write_bytes(packed)
+        binaries[filename] = digest
         packs[name] = {"url": filename, "bytes": len(packed), "size": len(data)}
         print(name, len(packed), "bytes")
+    publish_shell(out, packs, len(wasm), binaries)
+
+
+def publish_shell(out, packs, wasm_size, binaries):
     for name in ("GODOT-LICENSE.txt", "GODOT-COPYRIGHT.txt", "OFL.txt"):
         shutil.copyfile(SOURCE / name, out / name)
     for course in COURSES:
         shutil.copyfile(ROOT / f"godot/art/journey/{course}.jpg", out / f"{course}.jpg")
-    manifest = {"packs": packs, "wasm": len(wasm)}
+    app = json.loads((SOURCE / "manifest.webmanifest").read_text(encoding="utf-8"))
+    icons = [icon["src"] for icon in app["icons"]]
+    for name in ("manifest.webmanifest", "apple-touch-icon.png", *icons):
+        shutil.copyfile(SOURCE / name, out / name)
+    manifest = {"packs": packs, "wasm": wasm_size, "engine": binaries["godot.wasm.bin"]}
     # Keep the recovery controls in the HTML even if a script request fails.
     html = (SOURCE / "index.html").read_text(encoding="utf-8")
     html = html.replace("__TOUR_STYLE__", (SOURCE / "play.css").read_text(encoding="utf-8"))
+    html = html.replace("__TOUR_APP__", (SOURCE / "app.js").read_text(encoding="utf-8"))
     html = html.replace("__TOUR_BOOT__", (SOURCE / "play.js").read_text(encoding="utf-8"))
-    (out / "index.html").write_text(html.replace("__TOUR_MANIFEST__", json.dumps(manifest)), encoding="utf-8")
+    (out / "index.html").write_text(html.replace("__TOUR_MANIFEST__", json.dumps(manifest)),
+                                    encoding="utf-8", newline="\n")
+
+    # Use a separate shell cache for each release. Unchanged multi-megabyte
+    # packs are keyed by content and can survive a change to the UI.
+    shell = ["index.html", "godot.js", *WORKLETS, "manifest.webmanifest", "apple-touch-icon.png",
+             *icons, *(f"{key}.jpg" for key in COURSES)]
+    worker = (SOURCE / "sw.js").read_text(encoding="utf-8")
+    version = hashlib.sha256(worker.encode())
+    for name in shell:
+        version.update((out / name).read_bytes())
+    files = {"version": version.hexdigest()[:16], "shell": shell, "binaries": binaries}
+    (out / "sw.js").write_text(worker.replace("self.__TOUR_FILES__", json.dumps(files), 1),
+                               encoding="utf-8", newline="\n")
 
 
 def main():

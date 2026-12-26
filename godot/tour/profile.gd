@@ -8,6 +8,7 @@ const FINISH := 1
 const SKILL := 2
 const TARGET := 4
 const ALL := FINISH | SKILL | TARGET
+const GEAR_TIERS := 3
 
 var guardian: String = GUARDIANS[0]
 var gear := 0
@@ -34,7 +35,7 @@ func opened() -> int:
 	return IDS.size()-1
 
 func unlocked_gear() -> int:
-	return (1 << floori(total()/10.))-1
+	return (1 << mini(GEAR_TIERS,floori(total()/10.)))-1
 
 func settle(id: String, mask: int) -> int:
 	var index := IDS.find(id)

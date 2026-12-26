@@ -73,7 +73,7 @@ func wardrobe() -> void:
 	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(span,0),Vector2(span,size.y),Vector2(0,size.y)]),
 		PackedColorArray([FADE,Color(FADE,0),Color(FADE,0),FADE]))
 	var idx:int=host.Profile.GUARDIANS.find(host.body.id)
-	write(Vector2(15,22),"수호수    0%d / 03"%(idx+1),12.,GOLD)
+	write(Vector2(15,22),"수호수    %02d / %02d"%[idx+1,host.Profile.GUARDIANS.size()],12.,GOLD)
 	write(Vector2(13,53),host.body.NAMES[host.body.id],24.)
 	var pieces:=["바람 고글","축제 리본","별빛 날개 무늬"]
 	for i in 3:
@@ -125,7 +125,7 @@ func select() -> void:
 		return
 	tile(KEY_C,"수호수")
 	star(t.screen(Vector2(w-73.,29.)),7.6*u,true)
-	write(Vector2(w-60.,34.),"%d/30"%host.profile.total(),14.,GOLD)
+	write(Vector2(w-60.,34.),"%d/%d"%[host.profile.total(),host.Profile.IDS.size()*3],14.,GOLD)
 	if t.boxes.has(KEY_J):tile(KEY_J,"엔딩")
 	var record:="최고  "+stamp(race.best) if race.best>0. else "첫 도전"
 	if tour:goals()
@@ -150,7 +150,7 @@ func select() -> void:
 		tile(KEY_T,"자유 비행으로" if tour else "월드 투어로",false,not tour)
 		tile(KEY_G,"고스트 "+("켬" if host.profile.ghost_enabled else "끔"))
 		var id:=Course.Route.Catalog.ids().find(race.route.id)+1
-		write(detail,"%s    ·    %02d / 10    ·    %.2f km"%[mode,id,race.route.length*race.laps*.001],12.,GOLD,w*.455)
+		write(detail,"%s    ·    %02d / %02d    ·    %.2f km"%[mode,id,Course.Route.Catalog.ids().size(),race.route.length*race.laps*.001],12.,GOLD,w*.455)
 		write(title,race.route.title,27.,PAPER,w*.46)
 		write(Vector2(x,h-63.),record,11.5)
 		tile(KEY_LEFT,"")
@@ -189,18 +189,39 @@ func flight() -> void:
 		var down:bool=t.boost if gas else t.brake
 		var rect:Rect2=t.boxes[key]
 		var at:=rect.get_center()
-		var ink:=GOLD if gas else PAPER
-		draw_circle(t.screen(at),rect.size.x*.5*u,ink if down else Color(INK,.7),true,-1.,true)
-		draw_arc(t.screen(at),(rect.size.x*.5-2.)*u,0,TAU,56,Color(ink,.8),1.4*u,true)
-		if gas and race.charge>0.:
-			draw_arc(t.screen(at),34.*u,-PI/2.,-PI/2.+TAU*race.charge,70,GOLD,u*3.4,true)
-			write(at+Vector2(0,-2.),"부스트",13.,INK if down else ink,51.,true)
-			write(at+Vector2(0,14.),"%d%%"%roundi(100.*race.charge),11.,INK if down else PAPER,46.,true)
+		var radius:=rect.size.x*.5
+		var drift_on:bool=not gas and race.drift.side!=0
+		var drift_sweet:bool=drift_on and race.drift.perfect()
+		var drift_ready:bool=drift_on and race.drift.ready()
+		var drift_cue_dir:int=race.drift.bend if not gas and not down and not drift_on else 0
+		var ink:=GOLD if (gas or drift_sweet) else (COOL if (drift_ready or drift_cue_dir!=0) else PAPER)
+		var fill:=ink if down else Color(INK,.72)
+		if drift_on:
+			fill=Color(GOLD,.86) if drift_sweet else (Color(COOL,.82) if drift_ready else Color("36555a"))
+		draw_circle(t.screen(at),radius*u,fill,true,-1.,true)
+		draw_arc(t.screen(at),(radius-2.)*u,0,TAU,56,Color(ink,.85),1.5*u,true)
+		if gas:
+			var burst_glow:bool=race.drift.burst>0. or race.launch>0.
+			if burst_glow:
+				draw_arc(t.screen(at),(radius+2.5)*u,0,TAU,56,Color(GOLD,.65),u*2.4,true)
+			if race.charge>0.:
+				draw_arc(t.screen(at),(radius-4.)*u,-PI/2.,-PI/2.+TAU*race.charge,70,GOLD,u*3.4,true)
+				write(at+Vector2(0,-2.),"부스트",13.,INK if down else ink,rect.size.x-22.,true)
+				write(at+Vector2(0,14.),"%d%%"%roundi(100.*race.charge),11.,INK if down else PAPER,rect.size.x-26.,true)
+			else:
+				write(at+Vector2(0,4.),"가속 중" if burst_glow else "충전 중",13.,INK if down else ink,rect.size.x-18.,true)
 		else:
-			var caption := "충전 중" if gas else "감속"
-			if not gas and not down and race.drift.bend_age>=1.8:
-				caption = "감속 →" if race.drift.bend>0 else "← 감속"
-			write(at+Vector2(0,4.),caption,13.,INK if down else ink,48.,true)
+			if drift_on:
+				var progress:=clampf(race.drift.held/race.drift.CLOSE,0.,1.)
+				draw_arc(t.screen(at),(radius-4.)*u,-PI/2.,-PI/2.+TAU*progress,60,INK if (drift_ready or drift_sweet) else COOL,u*3.4,true)
+				var label_txt:="지금!" if drift_sweet else ("놓기" if drift_ready else "유지")
+				write(at+Vector2(0,4.),label_txt,14. if drift_sweet else 13.,INK if (drift_ready or drift_sweet) else PAPER,rect.size.x-16.,true)
+			else:
+				var caption := "감속"
+				var cue_visible := drift_cue_dir!=0 and race.drift.bend_age>=.45
+				if cue_visible:
+					caption = "드리프트 →" if drift_cue_dir>0 else "← 드리프트"
+				write(at+Vector2(0,4.),caption,12.5 if cue_visible else 13.,INK if down else ink,rect.size.x-14.,true)
 	var mid:=w*.5
 	if race.countdown>0. or race.elapsed<.78:
 		write(Vector2(mid,h*.39),str(ceili(race.countdown)) if race.countdown>0. else "GO",44.,GOLD,125.,true)
@@ -212,7 +233,7 @@ func flight() -> void:
 	# A floating joystick can be almost at the centre. Use the wider gap
 	# on either side without moving the user's touch targets.
 	var left := 5.
-	var right := w-161.
+	var right := w-174.
 	if t.thumb.y>h-108.:
 		if t.thumb.x>(left+right)*.5: right=t.thumb.x-49.
 		else: left=t.thumb.x+49.
@@ -231,5 +252,5 @@ func flight() -> void:
 func marker_anchor(at:Vector2) -> Vector2:
 	var p:Vector2=(at-t.origin)/u
 	var ceiling:=104. if p.x<185. or p.x>w-170. else 63.
-	var floor_y:=h-138. if p.x<154. or p.x>w-170. else h-65.
+	var floor_y:=h-138. if p.x<154. or p.x>w-176. else h-65.
 	return t.screen(Vector2(clampf(p.x,26.,w-26.),clampf(p.y-16.,ceiling,floor_y)))

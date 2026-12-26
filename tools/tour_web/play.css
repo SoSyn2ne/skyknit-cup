@@ -56,20 +56,25 @@ button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 }
 @keyframes turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .preparing .row::after { animation: none; } }
-#browse, #close {
+#browse, #install, #close {
   display: flex; align-items: center; justify-content: center; gap: .55em;
   min-height: 44px; margin: 0; padding: 0 .8em; font-size: clamp(14px, 1.15vw, 18px);
   color: var(--paper); background: #0a2227c9; touch-action: manipulation;
 }
-#browse { position: fixed; top: calc(6.25vh - 22px); left: 52%; }
+#browse { position: fixed; top: max(calc(env(safe-area-inset-top) + 6px), calc(6.25vh - 22px)); left: 52%; }
 #browse svg { color: var(--gold); }
-#browse:hover, #close:hover { background: #244247; }
+#browse:hover, #install:hover, #install[aria-expanded="true"], #close:hover { background: #244247; }
 dialog {
   width: min(1120px, 94vw); max-height: 94dvh; padding: 14px clamp(14px, 2vw, 28px) 24px;
   background: #091c23f5; border: 0; color: var(--paper); border-radius: 10px; overscroll-behavior: contain;
 }
 dialog::backdrop { background: #040d19bf; }
-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+#install { margin-left: auto; color: var(--gold); background: #173740; }
+#install[hidden] + #close { margin-left: auto; }
+#install-help, #offline {
+  margin: 0 0 12px; font-size: clamp(14px, 1.3vw, 17px); line-height: 1.5; color: var(--gold);
+}
 h2 { margin: 0; font-size: clamp(20px, 2vw, 28px); letter-spacing: -.04em; }
 #close { width: 44px; padding: 0; }
 #courses { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1vw, 16px); }
@@ -82,22 +87,47 @@ h2 { margin: 0; font-size: clamp(20px, 2vw, 28px); letter-spacing: -.04em; }
   content: attr(data-number); position: absolute; top: .7em; left: .8em; font-size: .8em;
   font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000;
 }
+#courses button[data-saved]::before {
+  content: attr(data-number) " · 저장됨"; color: var(--gold); background: #06181cdc;
+  top: .45em; left: .45em; padding: .15em .4em; border-radius: 3px; font-size: max(11px, .8em);
+}
+#courses button:disabled { opacity: .45; cursor: default; }
 #courses button[aria-current] { outline: 2px solid var(--gold); outline-offset: 1px; color: var(--gold); }
-#courses button:focus-visible, #courses button:hover { outline: 2px solid white; outline-offset: 2px; }
+#courses button:focus-visible, #courses button:enabled:hover { outline: 2px solid white; outline-offset: 2px; }
 #courses img, #courses button::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
 #courses button::after { content: ""; background: linear-gradient(0deg, #041219f7, transparent 65%, #04121988); }
 @media (max-height: 490px) {
   dialog { padding-top: 6px; padding-bottom: 14px; }
   header { margin-bottom: 6px; }
   #courses button { aspect-ratio: 1.68; padding: 6px; }
-  #browse { top: 1.7vh; left: 56%; }
+  #browse { top: max(calc(env(safe-area-inset-top) + 6px), 1.7vh); left: 52%; }
 }
 @media (max-width: 690px) {
   #browse { left: 62%; padding: 0 .5em; }
   #courses { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (min-width: 540px) and (max-width: 690px) and (orientation: landscape) {
+  #courses { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+  #courses button { aspect-ratio: 1.27; font-size: clamp(12px, 2.1vw, 13px); padding: 5px; letter-spacing: -.025em; }
+}
+@media (pointer: coarse) and (min-height: 530px) {
+  #browse { min-height: 9.5vh; font-size: clamp(14px, 2.5vh, 22px); }
+  #browse svg { width: 1.1em; height: 1.1em; }
+}
 @media (max-width: 530px) {
   #browse { font-size: 12px; padding: 0 .3em; }
   #browse svg { display: none; }
   #courses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* In narrow landscape the touch controls and unlocked album fill the top row. */
+@media (pointer: coarse) and (max-aspect-ratio: 19/10), (pointer: coarse) and (max-width: 690px) {
+  #browse {
+    left: auto; right: max(env(safe-area-inset-right), 2.5vw);
+    top: calc(env(safe-area-inset-top) + max(57px, 17vh));
+  }
+}
+@media (max-width: 360px) {
+  header { gap: 5px; }
+  #install { padding: 0 .5em; }
+  #actions button { padding: 0 .6em; font-size: 14px; }
 }

@@ -1,4 +1,4 @@
-/* global document, requestAnimationFrame, window */
+/* global document, requestAnimationFrame, window, location */
 // Run against the actual static distribution. Playwright always owns a new
 // headless browser profile. Only the game canvas receives input.
 import assert from 'node:assert/strict'
@@ -7,7 +7,8 @@ import path from 'node:path'
 import { chromium } from 'playwright'
 
 const url = new URL(process.argv[2] || 'http://127.0.0.1:8080/play/')
-const out = path.resolve('artifacts/godot-web', url.protocol === 'https:' ? 'published' : 'local')
+const out = path.resolve(process.env.TOUR_TEST_OUT || path.join('artifacts/godot-web',
+  url.protocol === 'https:' ? 'published' : 'local'))
 const names = ['eldorado', 'lava', 'frost', 'fjord', 'forest', 'falls', 'dunes', 'meadow', 'lantern', 'whale']
 const errors = []
 const report = {}
@@ -19,11 +20,14 @@ const browser = await chromium.launch({
     ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
 })
 
-async function open(size, touch = false) {
-  const page = await browser.newPage({
+async function open(size, touch = false, serviceWorkers = 'allow') {
+  return observe(await browser.newPage({
     acceptDownloads: false, viewport: size, hasTouch: touch, isMobile: touch,
-    deviceScaleFactor: touch ? 2 : 1,
-  })
+    serviceWorkers, deviceScaleFactor: touch ? 2 : 1,
+  }))
+}
+
+function observe(page) {
   page.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text().slice(0, 280))
   })
@@ -72,9 +76,10 @@ async function motion(page) {
 }
 
 async function desktop() {
-  const page = await open({ width: 1280, height: 720 })
-  const downloads = []
   const simulateDrop = url.hostname === '127.0.0.1'
+  // Playwright route interception and service worker caching are separate tests.
+  const page = await open({ width: 1280, height: 720 }, false, simulateDrop ? 'block' : 'allow')
+  const downloads = []
   const truncate = route => route.fulfill({ status: 200, body: 'short read' })
   if (simulateDrop) {
     await page.route('**/core-*.bin', truncate, { times: 1 })
@@ -144,6 +149,7 @@ async function mobile() {
   await page.goto(new URL('?course=forest', url).href)
   await ready(page, 'forest')
   await page.locator('#browse').tap()
+  await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())))
   await shot(page, 'touch-list')
   await page.locator('#close').tap()
   for (const [x, y] of [[165,34], [91,351], [770,357], [179,355], [779,353]]) {
@@ -165,6 +171,83 @@ async function mobile() {
   await page.close()
 }
 
+async function pwa() {
+  // Keep the browser storage across tabs, independent of the user's profile.
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, acceptDownloads: false,
+  })
+  const first = observe(await context.newPage())
+  await first.goto(new URL('?course=forest', url).href)
+  await ready(first, 'forest')
+  const cdp = await context.newCDPSession(first)
+  const { manifest, errors: manifestErrors } = await cdp.send('Page.getAppManifest')
+  assert.deepEqual(manifestErrors, [])
+  assert.equal(manifest.id, url.href)
+  assert.equal(manifest.scope, url.href)
+  assert.equal(manifest.startUrl, url.href)
+  assert.equal(manifest.display, 'kStandalone')
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+  assert.deepEqual(installabilityErrors, [])
+  report.install = { id: manifest.id, display: manifest.display, icons: manifest.icons.length }
+  assert.equal(await first.evaluate(() => navigator.serviceWorker.controller?.scriptURL), new URL('sw.js', url).href)
+  assert.equal(await first.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration('../'))), false)
+  const stored = async page => page.evaluate(async () => {
+    const data = await window.caches.open('dragon-tour:' + new URL('./', location.href).href + 'data')
+    return (await data.keys()).map(entry => new URL(entry.url).pathname.split('/').pop().split('-')[0]).sort()
+  })
+  await first.locator('#browse').tap()
+  await first.locator('[value=forest][data-saved]').waitFor()
+  assert.deepEqual(await stored(first), ['core', 'forest', 'godot.wasm.bin'])
+  // Test a cancelled prompt without installing anything on the host OS.
+  await first.evaluate(() => {
+    const prompt = new Event('beforeinstallprompt', { cancelable: true })
+    prompt.prompt = () => { window.promptGesture = navigator.userActivation.isActive }
+    prompt.userChoice = Promise.resolve({ outcome: 'dismissed' })
+    window.dispatchEvent(prompt)
+  })
+  await first.locator('#install').tap()
+  assert.equal(await first.evaluate(() => window.promptGesture), true)
+  assert(await first.locator('#install').isVisible())
+  await first.locator('#install').tap()
+  await first.locator('#install-help').waitFor()
+  await shot(first, 'pwa-install')
+  await first.close()
+
+  await context.setOffline(true)
+  const offline = observe(await context.newPage())
+  // Mimic a home-screen launch without the original course query.
+  await offline.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+  await offline.goto(url.href)
+  await ready(offline, 'forest')
+  report.offline = await motion(offline)
+  await offline.locator('#browse').tap()
+  assert(!await offline.locator('#install').isVisible())
+  await offline.locator('[value=lava]:disabled').waitFor()
+  assert.equal(await offline.locator('#courses button:enabled').count(), 1)
+  await shot(offline, 'pwa-offline')
+  await offline.locator('#close').tap()
+  // A tour switch to an uncached course stays recoverable.
+  await offline.touchscreen.tap(60, 30)
+  await offline.locator('#back').tap()
+  await ready(offline, 'forest')
+  await context.setOffline(false)
+  await offline.locator('#browse').tap()
+  await offline.locator('[value=lava]').tap()
+  await ready(offline, 'lava')
+  await offline.locator('#browse').tap()
+  await offline.locator('[value=lava][data-saved]').waitFor()
+  assert.deepEqual(await stored(offline), ['core', 'forest', 'godot.wasm.bin', 'lava'])
+  await context.setOffline(true)
+  await offline.locator('[value=forest]').tap()
+  await ready(offline, 'forest')
+  await offline.touchscreen.tap(780, 355)
+  await offline.waitForTimeout(4200)
+  assert(!await offline.locator('#browse').isVisible())
+  report.offlineFlight = await motion(offline)
+  await shot(offline, 'pwa-flight')
+  await context.close()
+}
+
 async function lap() {
   const page = await open({ width: 1280, height: 720 })
   const course = new URL('?course=eldorado', url).href
@@ -172,21 +255,29 @@ async function lap() {
   await ready(page, 'eldorado')
   await page.keyboard.press('t')
   await page.waitForTimeout(300)
+  // Let the browser compile the flight shaders before timing the replay.
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(6500)
   await page.evaluate(() => {
     window.framesMs = []
-    let previous = performance.now()
-    function sample(t) {
-      window.framesMs.push(t - previous)
-      previous = t
+    window.lapTicks = 0
+    window.addEventListener('keydown', () => {
+      let previous = performance.now()
+      function sample(t) {
+        const ms = Math.max(0, t - previous)
+        window.framesMs.push(ms)
+        // Godot runs at 60 Hz with at most eight physics steps per frame.
+        window.lapTicks += Math.min(ms * .06, 8)
+        previous = t
+        requestAnimationFrame(sample)
+      }
       requestAnimationFrame(sample)
-    }
-    requestAnimationFrame(sample)
+    }, { once: true })
   })
-  // Seven steering pulses measured from Enter (60 ticks/s, countdown included).
-  // No game-side driver or injected save. This also crosses the first shortcut.
-  const start = performance.now()
-  const until = tick => page.waitForTimeout(Math.max(0, start + tick * 1000 / 60 - performance.now()))
-  await page.keyboard.press('Enter')
+  // Seven steering pulses from Restart, including the countdown. No game-side
+  // driver or injected save. This also crosses the first shortcut.
+  const until = tick => page.waitForFunction(target => window.lapTicks >= target, tick)
+  await page.keyboard.press('r')
   for (const [key, down, up] of [['d',431,458], ['a',650,702], ['d',2110,2152], ['d',2690,2730],
     ['d',4760,4803], ['d',5270,5309], ['d',5470,5518]]) {
     await until(down)
@@ -198,7 +289,7 @@ async function lap() {
   await shot(page, 'finish')
   report.lap = await page.evaluate(() => {
     const times = window.framesMs.slice(1).sort((a,b) => a-b)
-    return { fps: times.length * 1000 / times.reduce((a,b) => a+b),
+    return { ticks: Math.round(window.lapTicks), fps: times.length * 1000 / times.reduce((a,b) => a+b),
       p95Ms: times[Math.floor(times.length * .95)], worstMs: times.at(-1) }
   })
   await page.reload()
@@ -210,15 +301,16 @@ async function lap() {
 }
 
 try {
-  if (process.argv.includes('--lap')) await lap()
+  if (process.argv.includes('--pwa')) await pwa()
+  else if (process.argv.includes('--lap')) await lap()
   else {
     await desktop()
     await mobile()
   }
   assert.deepEqual(errors, [])
-  console.log('PASS', url.href, report.lap || report.touch)
+  console.log('PASS', url.href, report.lap || report.offlineFlight || report.touch)
 } finally {
-  fs.writeFileSync(path.join(out, report.lap ? 'lap.json' : 'check.json'),
+  fs.writeFileSync(path.join(out, process.argv.includes('--pwa') ? 'pwa.json' : report.lap ? 'lap.json' : 'check.json'),
     JSON.stringify({ url: url.href, report, errors: errors.slice(0, 10) }, null, 2))
   await browser.close()
 }

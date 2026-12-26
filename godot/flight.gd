@@ -254,7 +254,7 @@ func dress_input(key: Key) -> void:
 		KEY_LEFT, KEY_RIGHT:
 			var idx := Profile.GUARDIANS.find(body.id)
 			var offset := 1 if key == KEY_RIGHT else -1
-			body.equip(Profile.GUARDIANS[posmod(idx+offset,3)],body.gear)
+			body.equip(Profile.GUARDIANS[posmod(idx+offset,Profile.GUARDIANS.size())],body.gear)
 			sound.preview(body.id)
 		KEY_TAB:
 			rear_view = not rear_view

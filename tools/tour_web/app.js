@@ -1,0 +1,95 @@
+/* global navigator, window, document, location, URL, matchMedia, setTimeout */
+'use strict'
+
+window.tourApp = (() => {
+  const install = document.getElementById('install')
+  const help = document.getElementById('install-help')
+  const standalone = matchMedia('(display-mode: standalone)')
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  let prompt
+  let installed = Boolean(navigator.standalone)
+
+  function closeHelp() {
+    help.hidden = true
+    install.setAttribute('aria-expanded', 'false')
+  }
+
+  function refresh() {
+    install.hidden = !window.isSecureContext || installed || standalone.matches
+    closeHelp()
+  }
+
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault()
+    prompt = event
+    refresh()
+  })
+  window.addEventListener('appinstalled', () => {
+    installed = true
+    prompt = null
+    refresh()
+  })
+  standalone.addEventListener('change', refresh)
+  refresh()
+
+  install.onclick = async () => {
+    if (!help.hidden) return closeHelp()
+    if (prompt) {
+      const request = prompt
+      prompt = null
+      try {
+        await request.prompt()
+        if ((await request.userChoice).outcome === 'accepted') {
+          installed = true
+          refresh()
+        }
+        return
+      } catch {
+        // A browser may withdraw the prompt. Keep the menu route available.
+      }
+    }
+    if (apple) {
+      help.textContent = 'Safari에서 공유 → 홈 화면에 추가 → 웹 앱으로 열기 → 추가를 선택하세요.'
+    } else if (/Android/.test(navigator.userAgent)) {
+      help.textContent = 'Chrome 메뉴(⋮)에서 홈 화면에 추가 → 설치를 선택하세요.'
+    } else {
+      help.textContent = 'Chrome이나 Edge 주소창의 설치 아이콘을 누르세요. 휴대폰에서는 브라우저 메뉴에서 홈 화면에 추가할 수 있어요.'
+    }
+    help.hidden = false
+    install.setAttribute('aria-expanded', 'true')
+  }
+
+  const scope = new URL('./', location.href).href
+  async function register() {
+    const workers = navigator.serviceWorker
+    if (!workers) return
+    const registration = await workers.register('sw.js', { scope, updateViaCache: 'none' })
+    if (!registration || workers.controller) return
+    // On the very first visit, let the worker take control before Engine.load.
+    await workers.ready
+    if (!workers.controller) {
+      await new Promise(resolve => workers.addEventListener('controllerchange', resolve, { once: true }))
+    }
+  }
+
+  // Blocked storage or a slow worker must not prevent a normal online start.
+  const ready = Promise.race([
+    register().catch(() => {}),
+    new Promise(resolve => setTimeout(resolve, 5000)),
+  ])
+
+  async function savedCourses(packs, engineHash) {
+    try {
+      if (!navigator.serviceWorker?.controller) return []
+      const cache = await window.caches.open('dragon-tour:' + scope + 'data')
+      const keys = new Set((await cache.keys()).map(request => request.url))
+      if (!keys.has(scope + packs.core.url) || !keys.has(scope + 'godot.wasm.bin?v=' + engineHash)) return []
+      return Object.keys(packs).filter(id => id !== 'core' && keys.has(scope + packs[id].url))
+    } catch {
+      return []
+    }
+  }
+
+  return { ready, savedCourses, closeHelp }
+})()

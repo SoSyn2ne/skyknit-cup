@@ -90,7 +90,7 @@ func workshop() -> void:
 		PackedColorArray([FADE,Color(FADE,0),Color(FADE,0),FADE]))
 	var at := size.y*.5
 	var idx: int = host.Profile.GUARDIANS.find(host.body.id)
-	label(Vector2(69,at-178),"수호수 선택        0%d  /  03" % (idx+1),18,GOLD)
+	label(Vector2(69,at-178),"수호수 선택        %02d  /  %02d" % [idx+1,host.Profile.GUARDIANS.size()],18,GOLD)
 	label(Vector2(65,at-107),host.body.NAMES[host.body.id],55)
 	label(Vector2(69,at-59),"←  →   수호수 변경       "+host.pad.cap("TAB")+"   "+("정면 보기" if host.rear_view else "비행 자세"),18)
 	var items := ["바람 고글","축제 리본","별빛 날개 무늬"]
@@ -157,24 +157,27 @@ func celebration() -> void:
 			var ink:Color=[GOLD,PAPER,Color("7ce5d1")][n%3]
 			draw_line(Vector2(x,y)-u,Vector2(x,y)+u,Color(ink,.75*sin(PI*age)),2.42,true)
 	var total:int=host.profile.total()
+	var courses_count:int=host.Profile.IDS.size()
+	var max_stars:int=courses_count*3
 	var headline:="월드 투어 완주"
-	centered(Vector2(middle,64),"드래곤 레이스      ·      열 곳의 하늘",19,GOLD)
+	var sky_label:="열 곳의 하늘" if courses_count==10 else "%d곳의 하늘"%courses_count
+	centered(Vector2(middle,64),"드래곤 레이스      ·      "+sky_label,19,GOLD)
 	centered(Vector2(middle,134),headline,54)
 	for i in [-1,1]:
 		var a:=middle+float(i)*218.
 		star(Vector2(a,112),20.,true,true)
 		draw_line(Vector2(a+i*35.,112),Vector2(a+i*124.,112),Color(GOLD,.57),1.3,true)
-	centered(Vector2(middle,179),"별 30개를 모두 모았습니다" if total==30 else "모은 별   %d  /  30"%total,23,GOLD)
-	var width:=minf(167.,(w-93.)/10.)
+	centered(Vector2(middle,179),"별 %d개를 모두 모았습니다"%max_stars if total==max_stars else "모은 별   %d  /  %d"%[total,max_stars],23,GOLD)
+	var width:=minf(167.,(w-93.)/float(courses_count))
 	var top:=h-114.-width*.55
-	var focus:=mini(9,int(maxf(0.,t-.83)*1.34))
-	for i in 10:
+	var focus:=mini(courses_count-1,int(maxf(0.,t-.83)*1.34))
+	for i in courses_count:
 		var id:String=host.Profile.IDS[i]
-		var x:=middle+width*(i-4.5)
+		var x:=middle+width*(i-(courses_count-1)*.5)
 		var chosen:=not reduced_motion and focus==i
 		var rect:=Rect2(x-width*.5+3.,top-(9. if chosen else 0.),width-6.,(width-6.)*.5625)
 		draw_rect(rect.grow(1.8),GOLD if chosen else Color(INK,.73))
-		if film.photos.size()==10:
+		if film.photos.size()==courses_count:
 			draw_texture_rect(film.photos[i],rect,false,Color.WHITE if chosen or reduced_motion else Color(.86,.86,.86))
 		centered(Vector2(x,rect.end.y+24.),Course.Route.Catalog.BOOK[id].title,15,GOLD if chosen else PAPER)
 		for j in 3:star(Vector2(x+18.*(j-1),rect.end.y+43.),7.45,(host.profile.stars(id)&(1<<j))!=0)

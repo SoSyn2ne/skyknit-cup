@@ -112,21 +112,39 @@ func controller(label:String) -> void:
 	if label=="keyboard switch":key(steer,false)
 	if game.pad.active:axis(JOY_AXIS_LEFT_X,0.)
 
-func mobile(cancelled:bool) -> void:
+func mobile(mode:String) -> void:
 	if not approach():return
-	var label:="touch cancel" if cancelled else "touch"
+	var cancelled := mode == "cancel"
+	var label:="touch "+mode
 	var t=game.touch
 	t.fit(game,Vector2(844,390),Vector2(844,390),Rect2(47,0,750,369))
-	var pedal:Vector2=t.boxes[KEY_SHIFT].get_center()
+	var brake_box:Rect2=t.boxes[KEY_SHIFT]
+	var pedal:Vector2=brake_box.get_center()
+	var gas:Vector2=t.boxes[KEY_SPACE].get_center()
 	finger(1,t.center,true)
 	var drag:=InputEventScreenDrag.new()
 	drag.index=1
 	drag.position=t.screen(t.center+Vector2(side*t.REACH,0.))
 	game._input(drag)
+	if mode in ["overlap","cancel boost"]:
+		finger(3,gas,true)
 	finger(2,pedal,true)
-	charge(label)
+	if mode == "wobble":
+		tick(8)
+		var wobble:=InputEventScreenDrag.new()
+		wobble.index=2
+		wobble.position=t.screen(Vector2(brake_box.position.x-10.,pedal.y))
+		game._input(wobble)
+		charge(label,HOLD-8)
+	else:
+		charge(label)
+	if mode == "cancel boost":
+		finger(3,gas,false,true)
+		expect(t.brake and not t.boost,"boost cancellation leaves the brake held")
 	finger(2,pedal,false,cancelled)
 	release_check(label,not cancelled)
+	if mode == "overlap":
+		finger(3,gas,false)
 	finger(1,t.center,false)
 
 func run() -> void:
@@ -148,8 +166,11 @@ func run() -> void:
 			quit(1)
 			return
 		if phone:
-			mobile(false)
-			mobile(true)
+			mobile("clean")
+			mobile("cancel")
+			mobile("wobble")
+			mobile("overlap")
+			mobile("cancel boost")
 		else:
 			keyboard("keyboard")
 			keyboard("tap",3)
@@ -160,6 +181,6 @@ func run() -> void:
 			controller("disconnect")
 			controller("keyboard switch")
 		game.free()
-	expect(checks==10,"all attempts completed")
-	if not failures:print("PASS forest air drift, 3 controls, timing misses and input cancellation")
+	expect(checks==13,"all attempts completed")
+	if not failures:print("PASS forest air drift, 3 controls, timing misses, touch wobble/overlap and input cancellation")
 	quit(int(failures>0))

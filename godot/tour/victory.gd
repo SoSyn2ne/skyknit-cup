@@ -26,7 +26,7 @@ func begin(profile,quiet:bool) -> bool:
 		var rider:=Guardian.new()
 		add_child(rider)
 		cast.append(rider)
-		if not rider.equip(Profile.GUARDIANS[posmod(lead+i-1,3)],profile.gear):
+		if not rider.equip(Profile.GUARDIANS[posmod(lead+i-1,Profile.GUARDIANS.size())],profile.gear):
 			close()
 			return false
 	for id in Profile.IDS:
