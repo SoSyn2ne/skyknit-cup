@@ -51,18 +51,32 @@ func entered(id: String) -> void:
 		return
 	# Only new packs reach this point. Draw expensive variants under the
 	# cover without changing the race clock, player or checkpoints.
-	if id in ["eldorado", "frost", "meadow"]:
+	if id in ["eldorado", "lava", "frost", "meadow"]:
 		var game := get_parent()
 		var cam: Camera3D = game.camera
 		var original := cam.global_transform
 		match id:
 			"eldorado":
 				var env: Environment = game.world.get_world_3d().environment
-				cam.global_position = Vector3(0,196,-780)
-				cam.look_at(Vector3(-10,196,-890))
-				game.world.hall.approach(cam.global_position,env)
+				# Passing the lamps changes which lights reach the painted stone.
+				for eye: Vector3 in [Vector3(0,196,-780), Vector3(-3,190,-810), Vector3(0,192,-911)]:
+					cam.global_position = eye
+					cam.look_at(Vector3(0,188,-1030))
+					game.world.hall.approach(eye,env)
+					game.world.reflect_lake(cam)
+					await RenderingServer.frame_post_draw
+				# When the room opens the chase camera is still outside it.
+				cam.global_position = Vector3(4,26,-457)
+				cam.look_at(Vector3(4,79,-850))
+				game.world.hall.approach(Vector3(5,25,-482),env)
+				game.world.reflect_lake(cam)
 				await RenderingServer.frame_post_draw
 				game.world.hall.approach(game.race.pos,env)
+			"lava":
+				# Looking back down the valley brings the foundry lights into view.
+				cam.global_position = Vector3(651,61,-992)
+				cam.look_at(Vector3(611,67,124))
+				await RenderingServer.frame_post_draw
 			"frost":
 				# The turn towards the bell tower reveals new material variants.
 				var route = game.race.route
@@ -82,7 +96,8 @@ func entered(id: String) -> void:
 				marker.hide()
 				game.stream.visible = was_visible
 		cam.global_transform = original
-		if id == "frost": game.world.frame_view(cam,game.race)
+		if id == "eldorado": game.world.reflect_lake(cam)
+		elif id == "frost": game.world.frame_view(cam,game.race)
 	await RenderingServer.frame_post_draw
 	busy = false
 	shell.entered(id)
