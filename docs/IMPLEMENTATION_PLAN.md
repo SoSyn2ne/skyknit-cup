@@ -22,6 +22,10 @@
 
 28a. `tools/tour_web/`와 `tools/world_tour_web.py`에서 월드 투어 전용 설치 매니페스트·아이콘·서비스 워커를 배포한다. 기기별 설치 안내를 코스 목록에 두고 공통 파일과 선택한 코스만 저장한다. 무음 브라우저에서 첫 접속, 홈 화면 시작 주소와 범위, 터치·화면 회전, 오프라인 재실행과 연결 복구, 빌드 갱신을 검증한다. 실기기 설치 여부를 구분해 보고한다.
 
+29. **신규 수호수 4번: 별빛 청룡(`azure-dragon`).** `tools/blender/tour_azure_dragon.py`로 Blender 4.5 백그라운드 원본과 `godot/art/guardians/azure_dragon.glb`(공통 리그 `HeadRig`, `JawRig`, `WingRig_L/R`, `WingTip_L/R`, `Eye_L/R`, `TailRig_1..5`, `Arm_L/R`, `Paw_L/R`, `Ear_L/R`, `Scarf_0/1`, `AccessorySocket_Back`)를 생성하고, `tools/make_azure_audio.py`로 48kHz 스테레오 WAV 3종(`call_azure.wav`, `azure_a.wav`, `azure_b.wav`)을 합성한다. `profile.gd`, `guardian.gd`(유영형 날개 파동·S자 꼬리 횡파·급강하 접힘), `regalia.gd`, `flight_audio.gd`, `world_tour_mobile_source.py`를 연동하고, 실패 테스트 선작성 → 4수호수 동일 궤적/기록·음향·터치·웹 빌드·데스크톱/모바일 실화면 캡처 검수까지 완료한다.
+
+30. **신규 코스 11번: 황동 시계탑 도시(`clockwork`).** 원화 구도 → 3.5~4.0km 폐곡선 블록아웃 → 전용 Blender 3D 에셋(대시계탑, 회전 황동 톱니, 진자교, 증기 굴뚝) → 프로시저럴 오케스트라 BGM·환경음 → 경로·회전 톱니 도전·바람길 배치 → 전후 비교·전 수호수 완주·모바일 터치 완주·웹 `.pck` 분할 로드 검증을 마친다. 기존 10코스 월드 투어와 저장 호환성을 보존한다.
+
 ## Windows 용암 왕국
 
 10. 기존 웹판 구도 자료인 `artifacts/regions/ash-1280-fly.jpg`와 `ash-1280-ready.jpg`를 바탕으로 검은 성채에서 용암 강을 따라 화산에 진입하고 분화구와 급강하, 용의 유해를 거치는 별도 폐곡선을 만든다. 검은 성채와 다리, 화산과 흘러내리는 용암, 협곡을 코스에 맞춰 따로 조형한다. 출발 전과 완주 후에 엘도라도와 용암 왕국을 전환한다. 자동 조향으로 양쪽 코스의 1랩과 3랩, 기록 분리, 충돌과 복귀, 일시정지와 재시작을 확인한다. 검증 중에는 사용자 화면과 입력, 소리를 점유하지 않는다. 전경 창을 열지 않고 렌더링할 수 있을 때만 게임의 진입·근접·이탈 화면과 성능을 확인한다.

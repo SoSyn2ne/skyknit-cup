@@ -6,8 +6,14 @@ const MODELS := {
 	"sunrise-dragon":"res://art/sun_drake.glb",
 	"ember-phoenix":"res://art/guardians/phoenix.glb",
 	"storm-white-tiger":"res://art/guardians/tiger.glb",
+	"azure-dragon":"res://art/guardians/azure_dragon.glb",
 }
-const NAMES := {"sunrise-dragon":"해뜰녘 드래곤", "ember-phoenix":"잿불 봉황", "storm-white-tiger":"폭풍 백호"}
+const NAMES := {
+	"sunrise-dragon":"해뜰녘 드래곤",
+	"ember-phoenix":"잿불 봉황",
+	"storm-white-tiger":"폭풍 백호",
+	"azure-dragon":"별빛 청룡",
+}
 
 var id := ""
 var gear := 0
@@ -74,10 +80,12 @@ func animate(phase: float, clock: float, pose: float, lead: float, bank: float, 
 		fold := 0., spread := 0.) -> void:
 	var bird := id == "ember-phoenix"
 	var cat := id == "storm-white-tiger"
-	var beat := phase*(1.41 if bird else (.83 if cat else 1.))
+	var azure := id == "azure-dragon"
+	var beat := phase*(1.41 if bird else (.83 if cat else (.91 if azure else 1.)))
 	var dive := smoothstep(.19,.59,-climb)
 	var stroke := (.445*sin(beat)+.045*sin(beat*2.)+.035) * (1.-absf(bank)*.52)
 	if bird: stroke *= 1.-.78*smoothstep(.34,.93,sin(phase*.21))*(1.-pose)
+	elif azure: stroke *= .86+.14*cos(phase*.35)
 	if climb > 0: stroke *= 1.+climb*.45
 	stroke *= 1.-.41*smoothstep(42.,60.,speed)
 	if braking: stroke = .6+.09*sin(phase)
@@ -88,7 +96,8 @@ func animate(phase: float, clock: float, pose: float, lead: float, bank: float, 
 	wing_stroke=stroke
 	var look := .19+.13*sin(clock*1.85)
 	if cat: look = .1+.12*sin(clock*1.9)
-	if bird: look = .14+.08*sin(clock*3.4)
+	elif bird: look = .14+.08*sin(clock*3.4)
+	elif azure: look = .16+.11*sin(clock*2.2)
 	head.rotation = Vector3(sin(beat-1.)*.055+pose*.13,yaw_delta*.4+pose*look,-bank*.54+pose*.105*sin(clock*2.3))
 	if jaw: jaw.rotation.x = -.11*pose*(1.+sin(clock*2.7))-.08*pull
 	var blink := smoothstep(.0,.105,absf(fmod(clock,3.7)-2.14))
@@ -108,6 +117,10 @@ func animate(phase: float, clock: float, pose: float, lead: float, bank: float, 
 			var tuck := maxf(dive,smoothstep(43.,59.,speed))*(1.-pose)
 			arms[i].rotation.x = .38*pose-1.92*tuck+.12*sin(beat+i)
 			paws[i].rotation.x = -.445*tuck-.13*cos(beat+i)
+		elif azure:
+			var tuck := maxf(dive,smoothstep(43.,59.,speed))*(1.-pose)
+			arms[i].rotation = Vector3(.26*pose-1.38*tuck+.10*sin(beat+i),0.,sign_x*(.18+pose*.26))
+			paws[i].rotation.x = -.48*tuck+.24*pose+.12*cos(beat+i*1.2)
 		elif bird:
 			arms[i].rotation.x = -.26*pull+.19*pose+.12*sin(beat)
 		else:
@@ -115,4 +128,11 @@ func animate(phase: float, clock: float, pose: float, lead: float, bank: float, 
 			paws[i].rotation.x = -.29+.46*pose+.11*sin(phase+i*1.4)
 	if bird: tail[0].scale.x = lerpf(1.,.24,maxf(dive,pull*.55))
 	for j in tail.size():
-		tail[j].rotation = Vector3(.055*sin(beat-j*.56-1.)+.065,.115*sin(clock*2.6-j*.7)-after_bank*(.3 if cat else .19)+.17*pose,-after_bank*.19)
+		if azure:
+			var wave := sin(beat*.96-j*.84)
+			var swim := lerpf(.26,.11,pose)
+			tail[j].rotation = Vector3(.075*sin(beat*.88-j*.68-.9)+.04,
+				swim*wave+.13*sin(clock*2.2-j*.65)*pose-after_bank*.32,
+				-after_bank*.22+.09*cos(beat*.96-j*.84)*(1.-pose))
+		else:
+			tail[j].rotation = Vector3(.055*sin(beat-j*.56-1.)+.065,.115*sin(clock*2.6-j*.7)-after_bank*(.3 if cat else .19)+.17*pose,-after_bank*.19)

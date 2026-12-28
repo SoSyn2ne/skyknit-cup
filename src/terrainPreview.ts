@@ -24,6 +24,7 @@ import type {
   TerrainBrushMode,
   TerrainMaterialSlot,
   TerrainPresetId,
+  TerrainStylePackId,
   TerrainViewMode,
 } from './terrain3d/terrainTypes'
 
@@ -66,8 +67,19 @@ let brushMode: TerrainBrushMode = 'raise'
 let paintSlot: TerrainMaterialSlot = 3
 let brushRadius = 24
 let motion = !reducedMotion.matches
+const STYLE_PACK_LABELS: Record<TerrainStylePackId, string> = {
+  kaykit: 'KayKit 통일',
+  quaternius: 'Quaternius 통일',
+  mixed: '혼합(PBR)',
+}
+
+const initialPackParam = new URLSearchParams(location.search).get('pack')
+let stylePack: TerrainStylePackId =
+  initialPackParam === 'quaternius' || initialPackParam === 'mixed'
+    ? initialPackParam
+    : 'kaykit'
 let wireframe = false
-let usePbrTextures = true
+let usePbrTextures = stylePack === 'mixed'
 let showProps = true
 let inspectorOpen = false
 let elapsed = 0
@@ -87,8 +99,8 @@ const PRESET_VANTAGES: Record<
   { readonly position: readonly [number, number, number]; readonly target: readonly [number, number, number] }
 > = {
   'sky-highlands': {
-    position: [205, 148, 255],
-    target: [-12, 22, -18],
+    position: [190, 146, 272],
+    target: [-34, 22, 10],
   },
   'wind-canyon': {
     position: [195, 142, 230],
@@ -191,7 +203,18 @@ function updateMetricsBanner(): void {
   const [ox, oz] = snap.level0Origin
   const propTag =
     propSnap.instanceCount > 0 ? ` · 프롭 ${propSnap.instanceCount}` : ''
-  metricsEl.textContent = `GPU Clipmap ${snap.clipmapStats.lodCount}단 · 지형 1 DC · ${tri}△${propTag} · LOD0 (${ox}, ${oz})`
+  const packTag = STYLE_PACK_LABELS[stylePack]
+  metricsEl.textContent = `${packTag} · Clipmap ${snap.clipmapStats.lodCount}단 · ${tri}△${propTag} · (${ox}, ${oz})`
+}
+
+function syncStylePackButtons(): void {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-style-pack]')) {
+    button.setAttribute(
+      'aria-pressed',
+      String(button.dataset.stylePack === stylePack),
+    )
+  }
+  pbrToggleButton.setAttribute('aria-pressed', String(usePbrTextures))
 }
 
 function resetCamera(): void {
@@ -294,6 +317,8 @@ function start(): void {
   controls.maxDistance = 560
 
   terrain = createTerrain3D(preset)
+  terrain.setStylizedMode(stylePack !== 'mixed')
+  terrain.setUsePbrTextures(usePbrTextures)
   props = createTerrainProps()
   hemiLight = new HemisphereLight(0xdaf2f5, 0x7a9674, 2.2)
   sunLight = new DirectionalLight(0xffe4b8, 3.1)
@@ -302,8 +327,13 @@ function start(): void {
   scene.fog = sceneFog
   scene.add(hemiLight, sunLight, fillLight, terrain.group, props.group)
   syncSceneLightingFromTerrain()
+  syncStylePackButtons()
   void props
-    .rebuildForRegion(terrain.getRegionData(), terrain.getShaderParams().heightScale)
+    .rebuildForRegion(
+      terrain.getRegionData(),
+      terrain.getShaderParams().heightScale,
+      stylePack,
+    )
     .then(updateMetricsBanner)
   resetCamera()
   resize()
@@ -336,6 +366,7 @@ function start(): void {
       .rebuildForRegion(
         terrain.getRegionData(),
         terrain.getShaderParams().heightScale,
+        stylePack,
       )
       .then(updateMetricsBanner)
   })
@@ -409,6 +440,28 @@ function start(): void {
     props.resnap(terrain.getRegionData(), heightScale)
   })
 
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-style-pack]')) {
+    button.addEventListener('click', () => {
+      const nextPack = button.dataset.stylePack as TerrainStylePackId
+      if (nextPack === stylePack) {
+        return
+      }
+      stylePack = nextPack
+      usePbrTextures = nextPack === 'mixed'
+      terrain.setStylizedMode(nextPack !== 'mixed')
+      terrain.setUsePbrTextures(usePbrTextures)
+      syncStylePackButtons()
+      updateMetricsBanner()
+      void props
+        .rebuildForRegion(
+          terrain.getRegionData(),
+          terrain.getShaderParams().heightScale,
+          stylePack,
+        )
+        .then(updateMetricsBanner)
+    })
+  }
+
   pbrToggleButton.addEventListener('click', () => {
     usePbrTextures = !usePbrTextures
     pbrToggleButton.setAttribute('aria-pressed', String(usePbrTextures))
@@ -428,6 +481,7 @@ function start(): void {
       .rebuildForRegion(
         terrain.getRegionData(),
         terrain.getShaderParams().heightScale,
+        stylePack,
       )
       .then(updateMetricsBanner)
   })
@@ -625,6 +679,8 @@ function start(): void {
             heightScale: snap.params.heightScale,
             autoSlope: snap.params.autoSlope,
             autoHeight: snap.params.autoHeight,
+            stylePack,
+            stylizedMode: snap.stylizedMode,
             usePbrTextures: snap.usePbrTextures,
             pbrTexturesLoaded: snap.pbrTexturesLoaded,
             props: propSnap,

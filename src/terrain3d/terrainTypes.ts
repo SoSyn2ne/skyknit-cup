@@ -3,6 +3,8 @@ export type TerrainPresetId =
   | 'wind-canyon'
   | 'volcanic-caldera'
 
+export type TerrainStylePackId = 'kaykit' | 'quaternius' | 'mixed'
+
 export type TerrainViewMode = 'lit' | 'lod' | 'slope' | 'normals'
 
 export type TerrainBrushMode =

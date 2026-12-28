@@ -8,11 +8,14 @@ type TerrainPreviewSnapshot = {
   heightScale: number
   autoSlope: number
   autoHeight: number
+  stylePack: string
+  stylizedMode: boolean
   usePbrTextures: boolean
   pbrTexturesLoaded: boolean
   props: {
     visible: boolean
     loading: boolean
+    stylePack: string
     loadedAssetCount: number
     instanceCount: number
     landmarkCount: number
@@ -128,10 +131,14 @@ test('Terrain3D sandbox renders crack-free GPU clipmap across 5 viewports withou
       status: 'ready',
       preset: 'sky-highlands',
       viewMode: 'lit',
+      stylePack: 'kaykit',
+      stylizedMode: true,
+      usePbrTextures: false,
       pbrTexturesLoaded: true,
       props: {
         visible: true,
         loading: false,
+        stylePack: 'kaykit',
         dragonLoaded: true,
       },
     })
@@ -140,7 +147,7 @@ test('Terrain3D sandbox renders crack-free GPU clipmap across 5 viewports withou
   expect(snap0.clipmap.lodCount).toBe(5)
   expect(snap0.clipmap.terrainDrawCalls).toBe(1)
   expect(snap0.props.instanceCount).toBeGreaterThan(80)
-  expect(snap0.props.landmarkCount).toBeGreaterThanOrEqual(3)
+  expect(snap0.props.landmarkCount).toBeGreaterThanOrEqual(6)
   expect(snap0.render.drawCalls).toBeLessThanOrEqual(70)
   expect(snap0.render.triangles).toBeGreaterThan(20_000)
   expect(snap0.render.dpr).toBeLessThanOrEqual(1.5)
@@ -232,6 +239,7 @@ test('Terrain3D supports presets, clipmap snapping, wireframe, inspector sculpt 
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop', 'Full feature matrix on desktop')
+  test.setTimeout(60_000)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
@@ -297,12 +305,61 @@ test('Terrain3D supports presets, clipmap snapping, wireframe, inspector sculpt 
   await page.getByRole('button', { name: '와이어프레임' }).click()
   await page.getByRole('button', { name: '렌더', exact: true }).click()
 
-  // Open Inspector drawer, switch to brush mode, sculpt terrain, verify height rises
+  // Open Inspector drawer, compare style packs (KayKit unified vs Quaternius unified vs Mixed PBR), then test brush sculpt
   await page.getByLabel('지형 프리셋').selectOption('sky-highlands')
+  await expect
+    .poll(() => getSnapshot(page), { timeout: 15_000 })
+    .toMatchObject({
+      preset: 'sky-highlands',
+      stylePack: 'kaykit',
+      props: { loading: false, stylePack: 'kaykit' },
+    })
+  await page.getByRole('button', { name: '시점 초기화' }).click()
+  await page.screenshot({
+    path: 'test-results/terrain-preview/desktop-style-kaykit.png',
+  })
+
   await page.getByRole('button', { name: '지형 브러시 및 셰이더 설정' }).click()
   await expect
     .poll(() => getSnapshot(page))
     .toMatchObject({ inspectorOpen: true })
+
+  await page.getByRole('button', { name: 'Quaternius', exact: true }).click()
+  await expect
+    .poll(() => getSnapshot(page), { timeout: 15_000 })
+    .toMatchObject({
+      stylePack: 'quaternius',
+      stylizedMode: true,
+      usePbrTextures: false,
+      props: { loading: false, stylePack: 'quaternius' },
+    })
+  await page.screenshot({
+    path: 'test-results/terrain-preview/desktop-style-quaternius.png',
+  })
+
+  await page.getByRole('button', { name: '혼합(PBR)', exact: true }).click()
+  await expect
+    .poll(() => getSnapshot(page), { timeout: 15_000 })
+    .toMatchObject({
+      stylePack: 'mixed',
+      stylizedMode: false,
+      usePbrTextures: true,
+      props: { loading: false, stylePack: 'mixed' },
+    })
+  await page.screenshot({
+    path: 'test-results/terrain-preview/desktop-style-mixed.png',
+  })
+
+  await page.getByRole('button', { name: 'KayKit 통일', exact: true }).click()
+  await expect
+    .poll(() => getSnapshot(page), { timeout: 15_000 })
+    .toMatchObject({
+      stylePack: 'kaykit',
+      stylizedMode: true,
+      usePbrTextures: false,
+      props: { loading: false, stylePack: 'kaykit' },
+    })
+
   await page.getByRole('button', { name: '브러시 편집' }).click()
   await expect
     .poll(() => getSnapshot(page))

@@ -25,6 +25,7 @@ describe('terrainShader', () => {
     expect(fragment).toContain('discard;')
     expect(fragment).toContain('uAutoSlope')
     expect(fragment).toContain('uAutoHeight')
+    expect(fragment).toContain('uStylizedMode')
     expect(fragment).toContain('uDebugMode')
     expect(fragment).toContain('uBrushRadius')
 

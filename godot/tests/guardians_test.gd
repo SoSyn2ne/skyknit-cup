@@ -20,6 +20,7 @@ func run() -> void:
 	game.set_physics_process(false)
 	game.set_process(false)
 	assert(game.body.id == Profile.GUARDIANS[0] and not game.race.save_enabled)
+	assert(Profile.GUARDIANS.size() == 4 and "azure-dragon" in Profile.GUARDIANS)
 	key(KEY_C)
 	key(KEY_RIGHT)
 	assert(game.dressing and game.body.id == "ember-phoenix" and game.profile.guardian == "sunrise-dragon")
@@ -32,13 +33,20 @@ func run() -> void:
 	key(KEY_C)
 	key(KEY_LEFT)
 	key(KEY_ENTER)
-	assert(game.profile.guardian == "storm-white-tiger" and not game.dressing)
+	assert(game.profile.guardian == "azure-dragon" and not game.dressing)
+	# Verify all 3 regalia pieces attach cleanly on azure-dragon without clipping or missing sockets.
+	assert(game.body.equip("azure-dragon", 7))
+	assert(game.body.model.find_child("WindGoggles", true, false) != null)
+	assert(game.body.model.find_child("FestivalSilk", true, false) != null)
+	assert(game.body.wings[0] is MeshInstance3D and game.body.wings[0].material_override is ShaderMaterial)
+	assert(game.body.wings[1] is MeshInstance3D and game.body.wings[1].material_override is ShaderMaterial)
+	assert(game.body.equip("azure-dragon", 0))
 	key(KEY_TAB)
 	for course in ["eldorado","lava"]:
 		game.select_course(course)
 		var reference := PackedVector3Array()
 		var baseline := 0.
-		for idx in 3:
+		for idx in Profile.GUARDIANS.size():
 			key(KEY_C)
 			key(KEY_RIGHT)
 			key(KEY_ENTER)
@@ -67,5 +75,5 @@ func run() -> void:
 	game.music.stream = null
 	game.queue_free()
 	await create_timer(.5).timeout
-	print("PASS six flights and guardian apply, cancel, timing and wing tips")
+	print("PASS eight flights and 4-guardian apply, cancel, regalia, timing and wing tips")
 	quit()

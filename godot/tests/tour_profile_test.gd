@@ -37,11 +37,11 @@ func _initialize() -> void:
 			assert(book.guardian == "ember-phoenix" and book.gear == 1 and not book.ghost_enabled)
 			assert(book.settle("lava",1) == 0 and book.opened() == 5)
 	book.gear = 7
-	book.guardian = "storm-white-tiger"
+	book.guardian = "azure-dragon"
 	assert(book.save_profile())
 	var loaded := Profile.new(path)
 	assert(loaded.load_profile() and loaded.total() == 30 and loaded.opened() == 9)
-	assert(loaded.guardian == "storm-white-tiger" and loaded.gear == 7)
+	assert(loaded.guardian == "azure-dragon" and loaded.gear == 7)
 	# Future courses beyond 10 (40+ stars) must never overflow the 3-item gear bitmask.
 	for k in 4: loaded._stars["bonus-future-%d"%k] = Profile.ALL
 	assert(loaded.total() == 42 and loaded.unlocked_gear() == Profile.ALL)

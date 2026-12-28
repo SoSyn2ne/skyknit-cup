@@ -13,7 +13,11 @@ import {
   type TerrainScatterPlacement,
 } from './terrainInstancer'
 import { sampleHeightBilinear } from './heightmapData'
-import type { TerrainPresetId, TerrainRegionData } from './terrainTypes'
+import type {
+  TerrainPresetId,
+  TerrainRegionData,
+  TerrainStylePackId,
+} from './terrainTypes'
 
 const PROP_ASSET_URLS: Record<TerrainPropAssetId, string> = {
   'pine-1': '/artifacts/terrain3d-assets/models/quaternius/PineTree_1.glb',
@@ -32,6 +36,33 @@ const PROP_ASSET_URLS: Record<TerrainPropAssetId, string> = {
     '/artifacts/terrain3d-assets/models/rock_07/rock_07_1k.gltf',
   'polyhaven-volcanic-rock':
     '/artifacts/terrain3d-assets/models/moon_rock_01/moon_rock_01_1k.gltf',
+  'kaykit-trees-a-large':
+    '/artifacts/terrain3d-assets/models/kaykit/trees_A_large.gltf',
+  'kaykit-trees-a-medium':
+    '/artifacts/terrain3d-assets/models/kaykit/trees_A_medium.gltf',
+  'kaykit-trees-a-small':
+    '/artifacts/terrain3d-assets/models/kaykit/trees_A_small.gltf',
+  'kaykit-trees-b-large':
+    '/artifacts/terrain3d-assets/models/kaykit/trees_B_large.gltf',
+  'kaykit-trees-b-medium':
+    '/artifacts/terrain3d-assets/models/kaykit/trees_B_medium.gltf',
+  'kaykit-tree-a':
+    '/artifacts/terrain3d-assets/models/kaykit/tree_single_A.gltf',
+  'kaykit-tree-b':
+    '/artifacts/terrain3d-assets/models/kaykit/tree_single_B.gltf',
+  'kaykit-rock-a':
+    '/artifacts/terrain3d-assets/models/kaykit/rock_single_A.gltf',
+  'kaykit-rock-b':
+    '/artifacts/terrain3d-assets/models/kaykit/rock_single_B.gltf',
+  'kaykit-rock-c':
+    '/artifacts/terrain3d-assets/models/kaykit/rock_single_C.gltf',
+  'kaykit-rock-d':
+    '/artifacts/terrain3d-assets/models/kaykit/rock_single_D.gltf',
+  'kaykit-rock-e':
+    '/artifacts/terrain3d-assets/models/kaykit/rock_single_E.gltf',
+  'kaykit-flag-red': '/artifacts/terrain3d-assets/models/kaykit/flag_red.gltf',
+  'kaykit-flag-yellow':
+    '/artifacts/terrain3d-assets/models/kaykit/flag_yellow.gltf',
 }
 
 const LANDMARK_ASSET_URLS: Record<TerrainLandmarkAssetId, string> = {
@@ -43,6 +74,26 @@ const LANDMARK_ASSET_URLS: Record<TerrainLandmarkAssetId, string> = {
     '/artifacts/terrain3d-assets/models/quaternius/WatchTower_SecondAge_Level2.glb',
   house:
     '/artifacts/terrain3d-assets/models/quaternius/Houses_SecondAge_1_Level2.glb',
+  'kaykit-castle':
+    '/artifacts/terrain3d-assets/models/kaykit/building_castle_red.gltf',
+  'kaykit-windmill':
+    '/artifacts/terrain3d-assets/models/kaykit/building_windmill_red.gltf',
+  'kaykit-church':
+    '/artifacts/terrain3d-assets/models/kaykit/building_church_yellow.gltf',
+  'kaykit-tower-a':
+    '/artifacts/terrain3d-assets/models/kaykit/building_tower_A_red.gltf',
+  'kaykit-tower-b':
+    '/artifacts/terrain3d-assets/models/kaykit/building_tower_B_yellow.gltf',
+  'kaykit-home-a':
+    '/artifacts/terrain3d-assets/models/kaykit/building_home_A_red.gltf',
+  'kaykit-home-b':
+    '/artifacts/terrain3d-assets/models/kaykit/building_home_B_yellow.gltf',
+  'kaykit-tavern':
+    '/artifacts/terrain3d-assets/models/kaykit/building_tavern_red.gltf',
+  'kaykit-market':
+    '/artifacts/terrain3d-assets/models/kaykit/building_market_yellow.gltf',
+  'kaykit-well':
+    '/artifacts/terrain3d-assets/models/kaykit/building_well_red.gltf',
 }
 
 const DRAGON_URL = '/assets/models/characters/skyknit-dragon.glb'
@@ -59,6 +110,7 @@ interface NormalizedTemplate {
 export interface TerrainPropsSnapshot {
   readonly visible: boolean
   readonly loading: boolean
+  readonly stylePack: TerrainStylePackId
   readonly loadedAssetCount: number
   readonly instanceCount: number
   readonly landmarkCount: number
@@ -70,6 +122,7 @@ export interface TerrainPropsController {
   rebuildForRegion(
     region: TerrainRegionData,
     heightScale: number,
+    stylePack?: TerrainStylePackId,
   ): Promise<void>
   resnap(region: TerrainRegionData, heightScale: number): void
   setVisible(visible: boolean): void
@@ -272,16 +325,18 @@ export function createTerrainProps(): TerrainPropsController {
   }
 
   let currentPreset: TerrainPresetId = 'sky-highlands'
+  let currentStylePack: TerrainStylePackId = 'kaykit'
 
   return {
     group,
-    async rebuildForRegion(region, heightScale) {
+    async rebuildForRegion(region, heightScale, stylePack = currentStylePack) {
       const version = ++requestVersion
       currentPreset = region.preset
+      currentStylePack = stylePack
       loading = true
 
-      const rules = getPresetScatterRules(region.preset)
-      const landmarks = getPresetLandmarks(region.preset)
+      const rules = getPresetScatterRules(region.preset, stylePack)
+      const landmarks = getPresetLandmarks(region.preset, stylePack)
       const placements = generateTerrainScatter(
         region,
         rules,
@@ -425,6 +480,7 @@ export function createTerrainProps(): TerrainPropsController {
       return {
         visible,
         loading,
+        stylePack: currentStylePack,
         loadedAssetCount,
         instanceCount,
         landmarkCount: activeLandmarks.length,

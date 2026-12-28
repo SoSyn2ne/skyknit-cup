@@ -23,7 +23,7 @@ FLIGHT_AUDIO = {
     *(f"art/flight/{s}.ogg" for s in (*COURSES, "breeze", "rush", "buffet", "spray")),
     *(f"art/flight/{s}.wav" for s in ("count", "go", "boost", "gate", "bead", "charge",
                                     "brake", "lap", "finish", "fold", "latch")),
-    *(f"art/flight/{s}.wav" for animal in ("dragon", "phoenix", "tiger")
+    *(f"art/flight/{s}.wav" for animal in ("dragon", "phoenix", "tiger", "azure")
       for s in (animal+"_a", animal+"_b", "call_"+animal)),
 }
 REQUIRED = {
@@ -33,7 +33,7 @@ REQUIRED = {
     "flight.gd", "hud.gd", "lap_probe.gd", "course.gd", "route.gd", "landscape.gd",
     "tour/catalog.gd", "tour/guardian.gd", "tour/victory.gd", "tour/profile.gd",
     "cinder/kingdom.gd", "cinder/path.gd", "regions/realm.gd", "regions/relief.gd",
-    "art/sun_drake.glb", "art/guardians/phoenix.glb", "art/guardians/tiger.glb",
+    "art/sun_drake.glb", "art/guardians/phoenix.glb", "art/guardians/tiger.glb", "art/guardians/azure_dragon.glb",
     "art/whale/whale.glb", "art/lantern/dragon.glb", "art/sunrise.ogg", "art/cinder/fireflight.ogg",
     *TERRAIN, *(f"art/journey/{c}.jpg" for c in COURSES), *(f"art/score/{c}.ogg" for c in REGIONS),
     *(f"regions/{c}/{name}.gd" for c in REGIONS for name in ("path","world")),

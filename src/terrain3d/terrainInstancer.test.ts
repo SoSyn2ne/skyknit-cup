@@ -12,7 +12,7 @@ import {
   getPresetScatterRules,
   resnapScatterPlacements,
 } from './terrainInstancer'
-import type { TerrainPresetId } from './terrainTypes'
+import type { TerrainPresetId, TerrainStylePackId } from './terrainTypes'
 
 describe('terrainInstancer', () => {
   it('scatters deterministic biome props strictly within elevation, slope, hole, and clearing rules', () => {
@@ -110,5 +110,45 @@ describe('terrainInstancer', () => {
       (p) => p.x === target.x && p.z === target.z && p.assetId === target.assetId,
     )
     expect(missing).toBeUndefined()
+  })
+
+  it('keeps single style packs (kaykit, quaternius) visually pure without mixing photoreal scanned rocks', () => {
+    const presets: readonly TerrainPresetId[] = [
+      'sky-highlands',
+      'wind-canyon',
+      'volcanic-caldera',
+    ]
+    const packs: readonly TerrainStylePackId[] = ['kaykit', 'quaternius', 'mixed']
+
+    for (const preset of presets) {
+      for (const pack of packs) {
+        const rules = getPresetScatterRules(preset, pack)
+        const landmarks = getPresetLandmarks(preset, pack)
+        expect(rules.length).toBeGreaterThanOrEqual(3)
+        expect(landmarks.length).toBeGreaterThanOrEqual(3)
+
+        if (pack === 'kaykit') {
+          for (const r of rules) {
+            expect(r.assetId.startsWith('kaykit-')).toBe(true)
+          }
+          for (const lm of landmarks) {
+            expect(lm.assetId.startsWith('kaykit-')).toBe(true)
+          }
+        } else if (pack === 'quaternius') {
+          for (const r of rules) {
+            expect(r.assetId.startsWith('kaykit-')).toBe(false)
+            expect(r.assetId.startsWith('polyhaven-')).toBe(false)
+          }
+          for (const lm of landmarks) {
+            expect(lm.assetId.startsWith('kaykit-')).toBe(false)
+          }
+        } else {
+          expect(rules.some((r) => r.assetId.startsWith('polyhaven-'))).toBe(true)
+        }
+      }
+    }
+
+    // KayKit sky-highlands should establish a cohesive settlement cluster (>= 6 buildings/landmarks)
+    expect(getPresetLandmarks('sky-highlands', 'kaykit').length).toBeGreaterThanOrEqual(6)
   })
 })

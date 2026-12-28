@@ -94,10 +94,15 @@
           </label>
         </section>
 
-        <section class="inspector-section" aria-label="CC0 외부 에셋 레이어">
-          <h3>CC0 에셋 레이어</h3>
+        <section class="inspector-section" aria-label="CC0 스타일 팩 및 에셋 레이어">
+          <h3>단일 스타일 팩 (톤 통일)</h3>
+          <div class="segmented-3" role="group" aria-label="CC0 스타일 팩 선택">
+            <button type="button" data-style-pack="kaykit" aria-pressed="true">KayKit 통일</button>
+            <button type="button" data-style-pack="quaternius" aria-pressed="false">Quaternius</button>
+            <button type="button" data-style-pack="mixed" aria-pressed="false">혼합(PBR)</button>
+          </div>
           <div class="segmented" role="group" aria-label="PBR 텍스처 및 3D 프롭 토글">
-            <button id="toggle-pbr" type="button" aria-pressed="true">PBR 텍스처</button>
+            <button id="toggle-pbr" type="button" aria-pressed="false">실사 PBR 텍스처</button>
             <button id="toggle-props" type="button" aria-pressed="true">3D 프롭·드래곤</button>
           </div>
         </section>

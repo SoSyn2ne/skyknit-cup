@@ -3,7 +3,11 @@ import {
   sampleNormal,
   unpackControlPixel,
 } from './heightmapData'
-import type { TerrainPresetId, TerrainRegionData } from './terrainTypes'
+import type {
+  TerrainPresetId,
+  TerrainRegionData,
+  TerrainStylePackId,
+} from './terrainTypes'
 
 export type TerrainPropAssetId =
   | 'pine-1'
@@ -18,12 +22,36 @@ export type TerrainPropAssetId =
   | 'rock-plain'
   | 'polyhaven-rock'
   | 'polyhaven-volcanic-rock'
+  | 'kaykit-trees-a-large'
+  | 'kaykit-trees-a-medium'
+  | 'kaykit-trees-a-small'
+  | 'kaykit-trees-b-large'
+  | 'kaykit-trees-b-medium'
+  | 'kaykit-tree-a'
+  | 'kaykit-tree-b'
+  | 'kaykit-rock-a'
+  | 'kaykit-rock-b'
+  | 'kaykit-rock-c'
+  | 'kaykit-rock-d'
+  | 'kaykit-rock-e'
+  | 'kaykit-flag-red'
+  | 'kaykit-flag-yellow'
 
 export type TerrainLandmarkAssetId =
   | 'windmill'
   | 'temple'
   | 'watchtower'
   | 'house'
+  | 'kaykit-castle'
+  | 'kaykit-windmill'
+  | 'kaykit-church'
+  | 'kaykit-tower-a'
+  | 'kaykit-tower-b'
+  | 'kaykit-home-a'
+  | 'kaykit-home-b'
+  | 'kaykit-tavern'
+  | 'kaykit-market'
+  | 'kaykit-well'
 
 export interface TerrainScatterRule {
   readonly assetId: TerrainPropAssetId
@@ -88,9 +116,192 @@ export function isTerrainHoleAt(
   return unpackControlPixel(region.control, (tz * res + tx) * 4).hole
 }
 
-export function getPresetLandmarks(
+function getKaykitLandmarks(
   preset: TerrainPresetId,
 ): readonly TerrainLandmarkSpec[] {
+  if (preset === 'wind-canyon') {
+    return [
+      {
+        id: 'kaykit-canyon-mesa-sanctuary',
+        assetId: 'kaykit-church',
+        x: 12,
+        z: -28,
+        scale: 28,
+        rotationY: 0.45,
+        clearRadius: 24,
+        sinkDepth: 2.2,
+      },
+      {
+        id: 'kaykit-canyon-mesa-market',
+        assetId: 'kaykit-market',
+        x: -14,
+        z: -36,
+        scale: 18,
+        rotationY: 0.95,
+        clearRadius: 16,
+        sinkDepth: 1.8,
+      },
+      {
+        id: 'kaykit-canyon-rim-tower',
+        assetId: 'kaykit-tower-b',
+        x: 138,
+        z: 18,
+        scale: 24,
+        rotationY: -0.75,
+        clearRadius: 18,
+        sinkDepth: 2.2,
+      },
+      {
+        id: 'kaykit-canyon-west-windmill',
+        assetId: 'kaykit-windmill',
+        x: -112,
+        z: -28,
+        scale: 25,
+        rotationY: 0.9,
+        clearRadius: 22,
+        sinkDepth: 2.0,
+      },
+    ]
+  }
+
+  if (preset === 'volcanic-caldera') {
+    return [
+      {
+        id: 'kaykit-caldera-citadel',
+        assetId: 'kaykit-castle',
+        x: 0,
+        z: 0,
+        scale: 32,
+        rotationY: 0.72,
+        clearRadius: 26,
+        sinkDepth: 2.4,
+      },
+      {
+        id: 'kaykit-caldera-seal-chapel',
+        assetId: 'kaykit-church',
+        x: -24,
+        z: 24,
+        scale: 20,
+        rotationY: 1.25,
+        clearRadius: 16,
+        sinkDepth: 2.0,
+      },
+      {
+        id: 'kaykit-caldera-south-tower',
+        assetId: 'kaykit-tower-a',
+        x: -72,
+        z: 126,
+        scale: 23,
+        rotationY: 0.4,
+        clearRadius: 18,
+        sinkDepth: 2.4,
+      },
+      {
+        id: 'kaykit-caldera-east-tower',
+        assetId: 'kaykit-tower-b',
+        x: 145,
+        z: 0,
+        scale: 23,
+        rotationY: -1.2,
+        clearRadius: 18,
+        sinkDepth: 2.4,
+      },
+    ]
+  }
+
+  // sky-highlands: unified KayKit sky-island hub village + northern citadel & watchtower
+  return [
+    {
+      id: 'kaykit-hub-windmill',
+      assetId: 'kaykit-windmill',
+      x: -102,
+      z: 142,
+      scale: 26,
+      rotationY: 0.65,
+      clearRadius: 22,
+      sinkDepth: 2.0,
+    },
+    {
+      id: 'kaykit-hub-tavern',
+      assetId: 'kaykit-tavern',
+      x: -128,
+      z: 168,
+      scale: 20,
+      rotationY: 1.15,
+      clearRadius: 17,
+      sinkDepth: 1.9,
+    },
+    {
+      id: 'kaykit-hub-market',
+      assetId: 'kaykit-market',
+      x: -92,
+      z: 172,
+      scale: 18,
+      rotationY: 0.35,
+      clearRadius: 15,
+      sinkDepth: 1.6,
+    },
+    {
+      id: 'kaykit-hub-home-red',
+      assetId: 'kaykit-home-a',
+      x: -148,
+      z: 146,
+      scale: 17,
+      rotationY: 1.55,
+      clearRadius: 15,
+      sinkDepth: 1.8,
+    },
+    {
+      id: 'kaykit-hub-home-gold',
+      assetId: 'kaykit-home-b',
+      x: -76,
+      z: 150,
+      scale: 17,
+      rotationY: -0.45,
+      clearRadius: 15,
+      sinkDepth: 1.8,
+    },
+    {
+      id: 'kaykit-hub-well',
+      assetId: 'kaykit-well',
+      x: -110,
+      z: 160,
+      scale: 10,
+      rotationY: 0.2,
+      clearRadius: 10,
+      sinkDepth: 1.2,
+    },
+    {
+      id: 'kaykit-north-citadel',
+      assetId: 'kaykit-castle',
+      x: -88,
+      z: -112,
+      scale: 30,
+      rotationY: 0.3,
+      clearRadius: 25,
+      sinkDepth: 2.2,
+    },
+    {
+      id: 'kaykit-cliff-tower',
+      assetId: 'kaykit-tower-a',
+      x: -112,
+      z: -84,
+      scale: 22,
+      rotationY: 0.85,
+      clearRadius: 16,
+      sinkDepth: 2.0,
+    },
+  ]
+}
+
+export function getPresetLandmarks(
+  preset: TerrainPresetId,
+  stylePack: TerrainStylePackId = 'kaykit',
+): readonly TerrainLandmarkSpec[] {
+  if (stylePack === 'kaykit') {
+    return getKaykitLandmarks(preset)
+  }
+
   if (preset === 'wind-canyon') {
     return [
       {
@@ -216,11 +427,288 @@ export function getPresetLandmarks(
   ]
 }
 
-export function getPresetScatterRules(
+function getKaykitScatterRules(
   preset: TerrainPresetId,
 ): readonly TerrainScatterRule[] {
   if (preset === 'wind-canyon') {
     return [
+      {
+        assetId: 'kaykit-rock-b',
+        targetCount: 44,
+        minHeight: 7.5,
+        maxHeight: 76,
+        maxSlope: 0.38,
+        minScale: 5.5,
+        maxScale: 12.0,
+        alignToNormal: 0.52,
+        sinkDepth: 1.2,
+        seed: 5101,
+      },
+      {
+        assetId: 'kaykit-rock-c',
+        targetCount: 38,
+        minHeight: 8.0,
+        maxHeight: 78,
+        maxSlope: 0.38,
+        minScale: 5.0,
+        maxScale: 11.5,
+        alignToNormal: 0.55,
+        sinkDepth: 1.2,
+        seed: 5202,
+      },
+      {
+        assetId: 'kaykit-rock-d',
+        targetCount: 28,
+        minHeight: 12,
+        maxHeight: 82,
+        maxSlope: 0.4,
+        minScale: 6.5,
+        maxScale: 13.5,
+        alignToNormal: 0.48,
+        sinkDepth: 1.4,
+        seed: 5303,
+      },
+      {
+        assetId: 'kaykit-tree-b',
+        targetCount: 28,
+        minHeight: 7.5,
+        maxHeight: 28,
+        maxSlope: 0.22,
+        minScale: 9.5,
+        maxScale: 14.5,
+        alignToNormal: 0.1,
+        sinkDepth: 0.7,
+        seed: 5404,
+      },
+      {
+        assetId: 'kaykit-trees-b-medium',
+        targetCount: 16,
+        minHeight: 7.5,
+        maxHeight: 24,
+        maxSlope: 0.2,
+        minScale: 11.5,
+        maxScale: 17.0,
+        alignToNormal: 0.08,
+        sinkDepth: 0.9,
+        seed: 5505,
+      },
+      {
+        assetId: 'kaykit-flag-red',
+        targetCount: 12,
+        minHeight: 12,
+        maxHeight: 68,
+        maxSlope: 0.18,
+        minScale: 6.5,
+        maxScale: 9.0,
+        alignToNormal: 0.04,
+        sinkDepth: 0.4,
+        seed: 5606,
+      },
+    ]
+  }
+
+  if (preset === 'volcanic-caldera') {
+    return [
+      {
+        assetId: 'kaykit-rock-a',
+        targetCount: 42,
+        minHeight: 13,
+        maxHeight: 142,
+        maxSlope: 0.4,
+        minScale: 5.5,
+        maxScale: 12.5,
+        alignToNormal: 0.55,
+        sinkDepth: 1.3,
+        seed: 8101,
+      },
+      {
+        assetId: 'kaykit-rock-d',
+        targetCount: 38,
+        minHeight: 14,
+        maxHeight: 145,
+        maxSlope: 0.4,
+        minScale: 6.5,
+        maxScale: 13.5,
+        alignToNormal: 0.58,
+        sinkDepth: 1.4,
+        seed: 8202,
+      },
+      {
+        assetId: 'kaykit-rock-e',
+        targetCount: 32,
+        minHeight: 15,
+        maxHeight: 145,
+        maxSlope: 0.38,
+        minScale: 6.0,
+        maxScale: 13.0,
+        alignToNormal: 0.55,
+        sinkDepth: 1.3,
+        seed: 8303,
+      },
+      {
+        assetId: 'kaykit-rock-c',
+        targetCount: 28,
+        minHeight: 16,
+        maxHeight: 138,
+        maxSlope: 0.4,
+        minScale: 5.5,
+        maxScale: 12.0,
+        alignToNormal: 0.55,
+        sinkDepth: 1.3,
+        seed: 8404,
+      },
+      {
+        assetId: 'kaykit-flag-red',
+        targetCount: 14,
+        minHeight: 18,
+        maxHeight: 96,
+        maxSlope: 0.2,
+        minScale: 7.0,
+        maxScale: 10.0,
+        alignToNormal: 0.04,
+        sinkDepth: 0.4,
+        seed: 8505,
+      },
+      {
+        assetId: 'kaykit-flag-yellow',
+        targetCount: 10,
+        minHeight: 22,
+        maxHeight: 102,
+        maxSlope: 0.2,
+        minScale: 6.5,
+        maxScale: 9.5,
+        alignToNormal: 0.04,
+        sinkDepth: 0.4,
+        seed: 8606,
+      },
+    ]
+  }
+
+  // sky-highlands: pure KayKit storybook pine & broad-leaf groves + clean faceted boulders + festival flags
+  return [
+    {
+      assetId: 'kaykit-trees-a-large',
+      targetCount: 44,
+      minHeight: 12,
+      maxHeight: 58,
+      maxSlope: 0.24,
+      minScale: 15,
+      maxScale: 23,
+      alignToNormal: 0.1,
+      sinkDepth: 1.1,
+      seed: 2101,
+    },
+    {
+      assetId: 'kaykit-trees-a-medium',
+      targetCount: 42,
+      minHeight: 13,
+      maxHeight: 68,
+      maxSlope: 0.25,
+      minScale: 13,
+      maxScale: 20,
+      alignToNormal: 0.1,
+      sinkDepth: 1.0,
+      seed: 2202,
+    },
+    {
+      assetId: 'kaykit-trees-a-small',
+      targetCount: 36,
+      minHeight: 46,
+      maxHeight: 86,
+      maxSlope: 0.26,
+      minScale: 11,
+      maxScale: 17,
+      alignToNormal: 0.12,
+      sinkDepth: 0.9,
+      seed: 2303,
+    },
+    {
+      assetId: 'kaykit-trees-b-large',
+      targetCount: 34,
+      minHeight: 11.5,
+      maxHeight: 44,
+      maxSlope: 0.22,
+      minScale: 14,
+      maxScale: 21,
+      alignToNormal: 0.08,
+      sinkDepth: 1.0,
+      seed: 2404,
+    },
+    {
+      assetId: 'kaykit-trees-b-medium',
+      targetCount: 28,
+      minHeight: 12,
+      maxHeight: 48,
+      maxSlope: 0.22,
+      minScale: 12,
+      maxScale: 18,
+      alignToNormal: 0.08,
+      sinkDepth: 0.9,
+      seed: 2505,
+    },
+    {
+      assetId: 'kaykit-tree-a',
+      targetCount: 32,
+      minHeight: 11,
+      maxHeight: 62,
+      maxSlope: 0.25,
+      minScale: 9,
+      maxScale: 14.5,
+      alignToNormal: 0.1,
+      sinkDepth: 0.8,
+      seed: 2606,
+    },
+    {
+      assetId: 'kaykit-rock-a',
+      targetCount: 38,
+      minHeight: 9.5,
+      maxHeight: 76,
+      maxSlope: 0.38,
+      minScale: 4.5,
+      maxScale: 9.8,
+      alignToNormal: 0.55,
+      sinkDepth: 1.1,
+      seed: 2707,
+    },
+    {
+      assetId: 'kaykit-rock-c',
+      targetCount: 30,
+      minHeight: 10.5,
+      maxHeight: 78,
+      maxSlope: 0.38,
+      minScale: 5.0,
+      maxScale: 10.5,
+      alignToNormal: 0.55,
+      sinkDepth: 1.2,
+      seed: 2808,
+    },
+    {
+      assetId: 'kaykit-flag-yellow',
+      targetCount: 12,
+      minHeight: 12,
+      maxHeight: 54,
+      maxSlope: 0.18,
+      minScale: 6.5,
+      maxScale: 8.8,
+      alignToNormal: 0.04,
+      sinkDepth: 0.4,
+      seed: 2909,
+    },
+  ]
+}
+
+export function getPresetScatterRules(
+  preset: TerrainPresetId,
+  stylePack: TerrainStylePackId = 'kaykit',
+): readonly TerrainScatterRule[] {
+  if (stylePack === 'kaykit') {
+    return getKaykitScatterRules(preset)
+  }
+
+  const includePhotorealRocks = stylePack === 'mixed'
+
+  if (preset === 'wind-canyon') {
+    const base: TerrainScatterRule[] = [
       {
         assetId: 'cactus',
         targetCount: 55,
@@ -247,7 +735,7 @@ export function getPresetScatterRules(
       },
       {
         assetId: 'rock-plain',
-        targetCount: 75,
+        targetCount: includePhotorealRocks ? 75 : 90,
         minHeight: 7.5,
         maxHeight: 78,
         maxSlope: 0.38,
@@ -257,7 +745,9 @@ export function getPresetScatterRules(
         sinkDepth: 1.2,
         seed: 4303,
       },
-      {
+    ]
+    if (includePhotorealRocks) {
+      base.push({
         assetId: 'polyhaven-rock',
         targetCount: 10,
         minHeight: 8.5,
@@ -268,12 +758,13 @@ export function getPresetScatterRules(
         alignToNormal: 0.5,
         sinkDepth: 1.4,
         seed: 4404,
-      },
-    ]
+      })
+    }
+    return base
   }
 
   if (preset === 'volcanic-caldera') {
-    return [
+    const base: TerrainScatterRule[] = [
       {
         assetId: 'dead-tree',
         targetCount: 36,
@@ -287,6 +778,32 @@ export function getPresetScatterRules(
         seed: 7101,
       },
       {
+        assetId: 'rock-plain',
+        targetCount: includePhotorealRocks ? 75 : 92,
+        minHeight: 13,
+        maxHeight: 142,
+        maxSlope: 0.4,
+        minScale: 4.2,
+        maxScale: 10.5,
+        alignToNormal: 0.6,
+        sinkDepth: 1.1,
+        seed: 7303,
+      },
+      {
+        assetId: 'rock-moss',
+        targetCount: 22,
+        minHeight: 15,
+        maxHeight: 96,
+        maxSlope: 0.36,
+        minScale: 5.5,
+        maxScale: 11.0,
+        alignToNormal: 0.52,
+        sinkDepth: 1.2,
+        seed: 7404,
+      },
+    ]
+    if (includePhotorealRocks) {
+      base.push({
         assetId: 'polyhaven-volcanic-rock',
         targetCount: 12,
         minHeight: 14,
@@ -297,24 +814,13 @@ export function getPresetScatterRules(
         alignToNormal: 0.55,
         sinkDepth: 1.5,
         seed: 7202,
-      },
-      {
-        assetId: 'rock-plain',
-        targetCount: 75,
-        minHeight: 13,
-        maxHeight: 142,
-        maxSlope: 0.4,
-        minScale: 4.2,
-        maxScale: 9.8,
-        alignToNormal: 0.6,
-        sinkDepth: 1.1,
-        seed: 7303,
-      },
-    ]
+      })
+    }
+    return base
   }
 
-  // sky-highlands: lush multi-tier alpine ecosystem tuned for 60fps web budgets
-  return [
+  // sky-highlands: lush multi-tier Quaternius alpine ecosystem
+  const base: TerrainScatterRule[] = [
     {
       assetId: 'pine-1',
       targetCount: 52,
@@ -389,17 +895,20 @@ export function getPresetScatterRules(
     },
     {
       assetId: 'rock-moss',
-      targetCount: 55,
+      targetCount: includePhotorealRocks ? 55 : 68,
       minHeight: 9.5,
       maxHeight: 74,
       maxSlope: 0.38,
       minScale: 4.0,
-      maxScale: 9.2,
+      maxScale: 9.5,
       alignToNormal: 0.55,
       sinkDepth: 1.1,
       seed: 1707,
     },
-    {
+  ]
+
+  if (includePhotorealRocks) {
+    base.push({
       assetId: 'polyhaven-rock',
       targetCount: 8,
       minHeight: 10.5,
@@ -410,8 +919,10 @@ export function getPresetScatterRules(
       alignToNormal: 0.5,
       sinkDepth: 1.4,
       seed: 1808,
-    },
-  ]
+    })
+  }
+
+  return base
 }
 
 export function generateTerrainScatter(

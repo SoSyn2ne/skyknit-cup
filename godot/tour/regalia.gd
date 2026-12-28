@@ -5,6 +5,7 @@ const BROW := {
 	"sunrise-dragon": Vector4(1.49,-1.105,1.,.77),
 	"ember-phoenix": Vector4(1.39,-1.23,.88,.72),
 	"storm-white-tiger": Vector4(1.51,-1.12,.97,.74),
+	"azure-dragon": Vector4(1.42,-1.16,.91,.72),
 }
 const GOLD := Color("ffc351")
 const LIGHT := Color("fff1b3")

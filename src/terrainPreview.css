@@ -180,6 +180,12 @@ canvas:focus-visible {
   gap: 6px;
 }
 
+.segmented-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
 .brush-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -187,6 +193,7 @@ canvas:focus-visible {
 }
 
 .segmented button,
+.segmented-3 button,
 .brush-grid button,
 .inspector-footer button {
   min-height: 44px;
@@ -194,8 +201,8 @@ canvas:focus-visible {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--cloud);
-  padding: 0 8px;
-  font-size: 12px;
+  padding: 0 6px;
+  font-size: 11.5px;
   cursor: pointer;
 }
 

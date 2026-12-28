@@ -3,7 +3,7 @@ extends RefCounted
 const Store=preload("res://tour/storage.gd")
 
 const IDS := ["eldorado","lava","frost","fjord","forest","falls","dunes","meadow","lantern","whale"]
-const GUARDIANS := ["sunrise-dragon","ember-phoenix","storm-white-tiger"]
+const GUARDIANS := ["sunrise-dragon","ember-phoenix","storm-white-tiger","azure-dragon"]
 const FINISH := 1
 const SKILL := 2
 const TARGET := 4

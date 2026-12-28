@@ -20,6 +20,7 @@ func run() -> void:
 	assert(not scene.visible and scene.get_child_count()==0)
 	p.settle(Profile.IDS[9],1)
 	p.gear=3
+	assert("azure-dragon" in Profile.GUARDIANS)
 	for id:String in Profile.GUARDIANS:
 		p.guardian=id
 		assert(scene.begin(p,false))

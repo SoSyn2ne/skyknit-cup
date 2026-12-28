@@ -5,7 +5,7 @@ extends Node
 const Places=preload("res://tour/sound_locations.gd")
 const LIBRARY:="res://art/flight/"
 const CUES:=["count","go","boost","gate","bead","charge","brake","lap","finish","fold","latch"]
-const CREATURES:={"sunrise-dragon":"dragon","ember-phoenix":"phoenix","storm-white-tiger":"tiger"}
+const CREATURES:={"sunrise-dragon":"dragon","ember-phoenix":"phoenix","storm-white-tiger":"tiger","azure-dragon":"azure"}
 var clips:Dictionary={}
 var loops:Dictionary={}
 var events:Array[String]=[]
@@ -171,7 +171,7 @@ func flap(body,flying:bool,braking:bool,dt:float) -> void:
 	if flying and not braking and _wing_wait==0. and _last_stroke>.105 and stroke<=.105 and velocity>.38:
 		var animal:=species(body.id)
 		var variant:="_a" if _stroke_no%2==0 else "_b"
-		var scale:=.9 if animal=="tiger" else (1.1 if animal=="phoenix" else 1.)
+		var scale:=.9 if animal=="tiger" else (1.1 if animal=="phoenix" else (.96 if animal=="azure" else 1.))
 		var effort:=smoothstep(.38,2.3,velocity)
 		play(animal+variant,lerpf(-16.,-6.5,effort),scale*(.93+effort*.10+(_stroke_no%3)*.018))
 		_wing_wait=.44

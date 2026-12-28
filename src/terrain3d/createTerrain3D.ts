@@ -111,6 +111,7 @@ export interface Terrain3DSnapshot {
   readonly levelLastOrigin: readonly [number, number]
   readonly sculptCount: number
   readonly usePbrTextures: boolean
+  readonly stylizedMode: boolean
   readonly pbrTexturesLoaded: boolean
 }
 
@@ -123,6 +124,7 @@ export interface Terrain3DController {
   resetTerrain(): void
   setShaderParams(partial: Partial<TerrainShaderParams>): void
   setUsePbrTextures(enabled: boolean): void
+  setStylizedMode(enabled: boolean): void
   setBrushCursor(
     worldX: number,
     worldZ: number,
@@ -450,7 +452,8 @@ export function createTerrain3D(
   const fallbackAlbedo = createFallbackTex(160, 160, 160)
   const fallbackNormal = createFallbackTex(128, 128, 255)
   const ownedPbrTextures: THREE.Texture[] = [fallbackAlbedo, fallbackNormal]
-  let usePbrTextures = true
+  let usePbrTextures = false
+  let stylizedMode = true
   let pbrTexturesLoaded = false
   let disposed = false
 
@@ -477,6 +480,7 @@ export function createTerrain3D(
     uTexSummit: { value: fallbackAlbedo as THREE.Texture },
     uTexMeadowNormal: { value: fallbackNormal as THREE.Texture },
     uUsePbrTex: { value: 0 },
+    uStylizedMode: { value: 1 },
     uWorldSize: { value: config.worldSize },
     uResolution: { value: config.resolution },
     uBaseSpacing: { value: config.baseSpacing },
@@ -689,6 +693,10 @@ export function createTerrain3D(
       usePbrTextures = enabled
       syncPresetCliffTextures()
     },
+    setStylizedMode(enabled) {
+      stylizedMode = enabled
+      uniforms.uStylizedMode.value = enabled ? 1 : 0
+    },
     setBrushCursor(worldX, worldZ, radius, active, mode) {
       uniforms.uBrushPos.value.set(worldX, worldZ)
       uniforms.uBrushRadius.value = radius
@@ -742,6 +750,7 @@ export function createTerrain3D(
         levelLastOrigin: [last.x, last.y],
         sculptCount,
         usePbrTextures,
+        stylizedMode,
         pbrTexturesLoaded,
       }
     },

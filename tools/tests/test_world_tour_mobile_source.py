@@ -82,7 +82,8 @@ class MobileSourceTest(unittest.TestCase):
 
     def test_missing_dynamic_flight_clip_rejects_kit(self):
         # FlightAudio builds these paths from the current mount and course.
-        for key in ("art/flight/gate.wav", "art/flight/whale.ogg", "art/flight/tiger_b.wav"):
+        for key in ("art/flight/gate.wav", "art/flight/whale.ogg", "art/flight/tiger_b.wav",
+                    "art/flight/azure_b.wav", "art/guardians/azure_dragon.glb"):
             pair = (key, key+".import")
             inputs = [(name, path) for name, path in kit.sources(self.game, self.game) if name not in pair]
             with self.subTest(key=key), patch.object(kit, "sources", return_value=inputs):

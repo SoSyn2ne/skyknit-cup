@@ -173,6 +173,7 @@ export function buildTerrainFragmentShader(): string {
     uniform sampler2D uTexSummit;
     uniform sampler2D uTexMeadowNormal;
     uniform float uUsePbrTex;
+    uniform float uStylizedMode;
     uniform float uWorldSize;
     uniform float uResolution;
     uniform float uHeightScale;
@@ -283,25 +284,49 @@ export function buildTerrainFragmentShader(): string {
       if (uPresetIndex > 1.5) {
         // Volcanic Caldera: basalt, scorched ash, obsidian cliffs, sunlit pumice crest
         float lavaCrack = smoothstep(0.62, 0.84, microNoise) * (1.0 - smoothstep(2.5, 10.0, worldPos.y));
-        c0 = mix(vec3(0.14, 0.12, 0.15), vec3(1.15, 0.36, 0.08), lavaCrack);
-        c1 = mix(vec3(0.22, 0.20, 0.24), vec3(0.32, 0.28, 0.30), macroNoise);
-        c2 = mix(vec3(0.38, 0.22, 0.18), vec3(0.49, 0.30, 0.23), microNoise);
-        c3 = mix(vec3(0.16, 0.15, 0.19), vec3(0.30, 0.26, 0.29), strataNoise);
-        c4 = mix(vec3(0.50, 0.46, 0.42), vec3(0.68, 0.62, 0.54), microNoise);
+        if (uStylizedMode > 0.5 && uUsePbrTex < 0.5) {
+          c0 = mix(vec3(0.16, 0.17, 0.21), vec3(1.18, 0.42, 0.12), lavaCrack);
+          c1 = mix(vec3(0.22, 0.24, 0.29), vec3(0.32, 0.34, 0.39), macroNoise);
+          c2 = mix(vec3(0.46, 0.26, 0.20), vec3(0.60, 0.36, 0.25), macroNoise);
+          c3 = mix(vec3(0.18, 0.20, 0.25), vec3(0.35, 0.38, 0.44), smoothstep(0.22, 0.78, strataNoise));
+          c4 = mix(vec3(0.62, 0.57, 0.50), vec3(0.76, 0.71, 0.63), macroNoise);
+        } else {
+          c0 = mix(vec3(0.14, 0.12, 0.15), vec3(1.15, 0.36, 0.08), lavaCrack);
+          c1 = mix(vec3(0.22, 0.20, 0.24), vec3(0.32, 0.28, 0.30), macroNoise);
+          c2 = mix(vec3(0.38, 0.22, 0.18), vec3(0.49, 0.30, 0.23), microNoise);
+          c3 = mix(vec3(0.16, 0.15, 0.19), vec3(0.30, 0.26, 0.29), strataNoise);
+          c4 = mix(vec3(0.50, 0.46, 0.42), vec3(0.68, 0.62, 0.54), microNoise);
+        }
       } else if (uPresetIndex > 0.5) {
         // Wind Canyon: golden silt, ochre sage, terracotta plateau, banded sandstone cliffs, chalk caprock
-        c0 = mix(vec3(0.74, 0.54, 0.35), vec3(0.84, 0.65, 0.44), microNoise);
-        c1 = mix(vec3(0.66, 0.44, 0.26), vec3(0.55, 0.48, 0.28), macroNoise);
-        c2 = mix(vec3(0.72, 0.36, 0.22), vec3(0.82, 0.48, 0.28), microNoise);
-        c3 = mix(vec3(0.56, 0.24, 0.16), vec3(0.84, 0.48, 0.27), strataNoise);
-        c4 = mix(vec3(0.83, 0.77, 0.66), vec3(0.92, 0.87, 0.77), microNoise);
+        if (uStylizedMode > 0.5 && uUsePbrTex < 0.5) {
+          c0 = mix(vec3(0.84, 0.68, 0.45), vec3(0.92, 0.78, 0.56), macroNoise);
+          c1 = mix(vec3(0.76, 0.55, 0.30), vec3(0.88, 0.69, 0.38), macroNoise);
+          c2 = mix(vec3(0.72, 0.38, 0.22), vec3(0.84, 0.50, 0.29), macroNoise);
+          c3 = mix(vec3(0.58, 0.27, 0.17), vec3(0.86, 0.55, 0.31), smoothstep(0.20, 0.80, strataNoise));
+          c4 = mix(vec3(0.88, 0.83, 0.72), vec3(0.95, 0.91, 0.82), macroNoise);
+        } else {
+          c0 = mix(vec3(0.74, 0.54, 0.35), vec3(0.84, 0.65, 0.44), microNoise);
+          c1 = mix(vec3(0.66, 0.44, 0.26), vec3(0.55, 0.48, 0.28), macroNoise);
+          c2 = mix(vec3(0.72, 0.36, 0.22), vec3(0.82, 0.48, 0.28), microNoise);
+          c3 = mix(vec3(0.56, 0.24, 0.16), vec3(0.84, 0.48, 0.27), strataNoise);
+          c4 = mix(vec3(0.83, 0.77, 0.66), vec3(0.92, 0.87, 0.77), microNoise);
+        }
       } else {
-        // Sky Highlands: sunlit sand shore, lush emerald meadow, alpine moor, stratified granite cliff, highland snow
-        c0 = mix(vec3(0.74, 0.67, 0.52), vec3(0.84, 0.78, 0.64), microNoise);
-        c1 = mix(vec3(0.28, 0.52, 0.27), vec3(0.44, 0.63, 0.31), macroNoise * 0.7 + microNoise * 0.3);
-        c2 = mix(vec3(0.22, 0.39, 0.27), vec3(0.38, 0.47, 0.27), microNoise);
-        c3 = mix(vec3(0.38, 0.37, 0.35), vec3(0.58, 0.54, 0.49), strataNoise);
-        c4 = mix(vec3(0.85, 0.88, 0.90), vec3(0.96, 0.97, 0.98), microNoise);
+        // Sky Highlands: harmonized with KayKit/Quaternius storybook palette when stylized
+        if (uStylizedMode > 0.5 && uUsePbrTex < 0.5) {
+          c0 = mix(vec3(0.83, 0.72, 0.52), vec3(0.90, 0.81, 0.63), macroNoise);
+          c1 = mix(vec3(0.36, 0.61, 0.23), vec3(0.54, 0.74, 0.27), smoothstep(0.22, 0.78, macroNoise));
+          c2 = mix(vec3(0.16, 0.48, 0.28), vec3(0.30, 0.58, 0.26), macroNoise);
+          c3 = mix(vec3(0.37, 0.42, 0.47), vec3(0.58, 0.64, 0.69), smoothstep(0.22, 0.78, strataNoise));
+          c4 = mix(vec3(0.84, 0.89, 0.93), vec3(0.96, 0.98, 0.99), macroNoise);
+        } else {
+          c0 = mix(vec3(0.74, 0.67, 0.52), vec3(0.84, 0.78, 0.64), microNoise);
+          c1 = mix(vec3(0.28, 0.52, 0.27), vec3(0.44, 0.63, 0.31), macroNoise * 0.7 + microNoise * 0.3);
+          c2 = mix(vec3(0.22, 0.39, 0.27), vec3(0.38, 0.47, 0.27), microNoise);
+          c3 = mix(vec3(0.38, 0.37, 0.35), vec3(0.58, 0.54, 0.49), strataNoise);
+          c4 = mix(vec3(0.85, 0.88, 0.90), vec3(0.96, 0.97, 0.98), microNoise);
+        }
       }
 
       if (uUsePbrTex > 0.5) {
@@ -395,9 +420,10 @@ export function buildTerrainFragmentShader(): string {
       float bX = fbm3((vWorldPos.xz + vec2(bumpEps, 0.0)) * 0.48) + 0.45 * strataBand1;
       float bZ = fbm3((vWorldPos.xz + vec2(0.0, bumpEps)) * 0.48) + 0.45 * strataBand1;
       float slope = clamp(1.0 - normal.y, 0.0, 1.0);
-      float bumpStrength = (1.0 - dualBlend * 0.65) * mix(0.28, 0.68, smoothstep(0.12, 0.45, slope));
+      float stylizedAtten = uStylizedMode > 0.5 && uUsePbrTex < 0.5 ? 0.34 : 1.0;
+      float bumpStrength = (1.0 - dualBlend * 0.65) * mix(0.28, 0.68, smoothstep(0.12, 0.45, slope)) * stylizedAtten;
       vec3 bumpNormal = normalize(
-        normal + vec3((bC - bX) * bumpStrength, (strataBand2 - 0.5) * 0.18 * slope, (bC - bZ) * bumpStrength)
+        normal + vec3((bC - bX) * bumpStrength, (strataBand2 - 0.5) * 0.18 * slope * stylizedAtten, (bC - bZ) * bumpStrength)
       );
       if (uUsePbrTex > 0.5) {
         vec3 cliffNorTex = sampleTriplanarTex(uTexCliffNormal, vWorldPos, normal, 0.036) * 2.0 - 1.0;
@@ -482,28 +508,35 @@ export function buildTerrainFragmentShader(): string {
         roughness = mix(sampleSlotRoughness(baseSlot), sampleSlotRoughness(overlaySlot), manualBlend);
       }
 
-      albedo *= macroTint * mix(0.88, 1.12, fineGrain);
+      float grainFactor = uStylizedMode > 0.5 && uUsePbrTex < 0.5
+        ? mix(0.96, 1.04, fineGrain)
+        : mix(0.88, 1.12, fineGrain);
+      albedo *= macroTint * grainFactor;
 
-      // Sunlit PBR-inspired atmospheric lighting + crisp shadows + moving cloud dappling
+      // Sunlit PBR-inspired atmospheric lighting + clean stylized soft-step option
       vec3 viewDir = normalize(cameraPosition - vWorldPos);
       vec3 sunDir = normalize(uSunDirection);
       vec3 halfVec = normalize(sunDir + viewDir);
 
       float ndotl = max(dot(bumpNormal, sunDir), 0.0);
       float wrapDiffuse = max((dot(bumpNormal, sunDir) + 0.12) / 1.12, 0.0);
+      float stylizedDiffuse = mix(wrapDiffuse, smoothstep(0.08, 0.68, ndotl), 0.36);
+      float activeDiffuse = uStylizedMode > 0.5 && uUsePbrTex < 0.5 ? stylizedDiffuse : wrapDiffuse;
       float specPower = mix(54.0, 10.0, roughness);
-      float spec = pow(max(dot(bumpNormal, halfVec), 0.0), specPower) * (1.0 - roughness) * 0.34;
+      float spec = pow(max(dot(bumpNormal, halfVec), 0.0), specPower) * (1.0 - roughness) * (uStylizedMode > 0.5 && uUsePbrTex < 0.5 ? 0.16 : 0.34);
       float fresnel = pow(1.0 - max(dot(bumpNormal, viewDir), 0.0), 3.4) * 0.14;
 
       float cloudShadow = mix(
-        0.78,
+        0.84,
         1.0,
         smoothstep(0.34, 0.66, fbm3(vWorldPos.xz * 0.0046 + vec2(uTime * 0.018, -uTime * 0.011)))
       );
 
-      vec3 shadowTint = mix(vec3(0.14, 0.19, 0.25), uSkyColor * 0.56, bumpNormal.y * 0.5 + 0.5);
-      vec3 directLight = uSunColor * (wrapDiffuse * 0.72 + ndotl * 0.78) * cloudShadow;
-      vec3 litColor = albedo * (shadowTint + directLight) * cavity + uSunColor * spec + uSkyColor * fresnel;
+      vec3 shadowBase = uStylizedMode > 0.5 && uUsePbrTex < 0.5 ? vec3(0.22, 0.28, 0.34) : vec3(0.14, 0.19, 0.25);
+      vec3 shadowTint = mix(shadowBase, uSkyColor * 0.62, bumpNormal.y * 0.5 + 0.5);
+      vec3 directLight = uSunColor * (activeDiffuse * 0.74 + ndotl * 0.66) * cloudShadow;
+      float activeCavity = uStylizedMode > 0.5 && uUsePbrTex < 0.5 ? mix(1.0, cavity, 0.58) : cavity;
+      vec3 litColor = albedo * (shadowTint + directLight) * activeCavity + uSunColor * spec + uSkyColor * fresnel;
 
       // Subtle glowing lava embers in Volcanic Caldera basin
       if (uPresetIndex > 1.5) {

@@ -59,7 +59,7 @@ func run() -> void:
 	var r = game.race
 	check(not r.save_enabled and r.route.id==id,"isolated load")
 	check(game.music.stream!=null and game.music.stream.loop,"course audio")
-	for k in 3:
+	for k in game.Profile.GUARDIANS.size():
 		if k>0:
 			key(KEY_C)
 			key(KEY_RIGHT)
