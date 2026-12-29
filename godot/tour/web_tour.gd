@@ -7,7 +7,7 @@ var shell := JavaScriptBridge.get_interface("DragonTour")
 var paint := preload("res://tour/web_paint.gd").new()
 var mounted := {}
 var busy := false
-var can_pick := false
+var menu := ""
 
 func _ready() -> void:
 	get_tree().node_added.connect(paint.added)
@@ -104,12 +104,16 @@ func entered(id: String) -> void:
 
 func _process(_dt: float) -> void:
 	var game := get_parent()
-	var free_menu: bool = not busy and game.race != null and not game.race.running and not game.race.finished \
-		and not game.touring and not game.dressing and not game.victory.visible and not (game.phone and game.touch.portrait)
-	if free_menu != can_pick:
-		can_pick = free_menu
-		shell.offer(can_pick)
-	if can_pick:
+	var mode := ""
+	if not busy and game.race != null and not game.race.finished and not game.dressing and not game.victory.visible:
+		if game.race.paused:
+			mode = "paused"
+		elif not game.race.running:
+			mode = "settings" if game.touring or (game.phone and game.touch.portrait) else "courses"
+	if mode != menu:
+		menu = mode
+		shell.offer(menu)
+	if menu == "courses":
 		var choice: String = shell.choice
 		if not choice.is_empty():
 			shell.choice = ""

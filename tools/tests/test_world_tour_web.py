@@ -4,9 +4,11 @@ import hashlib
 from io import StringIO
 import json
 from pathlib import Path
+import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from tools import world_tour_web as web
@@ -72,6 +74,29 @@ void fragment() {
             with self.assertRaises(ValueError):
                 web.web_runtime(wrong)
 
+    def read_version(self, out):
+        html = (out / "index.html").read_text(encoding="utf-8")
+        script = re.search(r'<script[^>]+id="manifest"[^>]*>(.*?)</script>', html, re.S)
+        version = json.loads(script[1])["version"]
+        self.assertRegex(version, r"^[a-f0-9]{7}$")
+        self.assertEqual(json.loads((out / "version.json").read_text(encoding="utf-8")), {"version": version})
+        self.assertNotIn("version.json", (out / "sw.js").read_text(encoding="utf-8"))
+        return version
+
+    def test_deployed_tour_uses_the_commit_even_for_identical_assets(self):
+        with TemporaryDirectory() as folder:
+            out = Path(folder)
+            for name in ("godot.js", *web.WORKLETS):
+                (out / name).write_bytes(b"engine")
+            workers = []
+            for sha in ("A1B2C3D4" * 5, "12345678" * 5):
+                with patch.dict("os.environ", GITHUB_SHA=sha):
+                    web.publish_shell(out, {}, 1, {"godot.wasm.bin": "0" * 64})
+                self.assertEqual(self.read_version(out), sha[:7].lower())
+                workers.append((out / "sw.js").read_bytes())
+            self.assertNotEqual(*workers)
+
+    @patch.dict("os.environ", GITHUB_SHA="")
     def test_installable_tour_is_self_contained_and_updates_with_the_build(self):
         with TemporaryDirectory() as folder:
             work = Path(folder)
@@ -86,6 +111,7 @@ void fragment() {
             out = work / "play"
             with redirect_stdout(StringIO()):
                 web.publish(work, template, out)
+            version = self.read_version(out)
             html = (out / "index.html").read_text(encoding="utf-8")
             self.assertIn('rel="manifest" href="manifest.webmanifest"', html)
             self.assertIn('rel="apple-touch-icon" href="apple-touch-icon.png"', html)
@@ -111,10 +137,13 @@ void fragment() {
                 self.assertIn(binary.name, worker)
                 self.assertIn(hashlib.sha256(binary.read_bytes()).hexdigest(), worker)
             with redirect_stdout(StringIO()):
-                web.publish(work, template, out)
+                with patch.dict("os.environ", GITHUB_SHA="badc0de-invalid"):
+                    web.publish(work, template, out)
+                self.assertEqual(self.read_version(out), version)
                 self.assertEqual(worker, (out / "sw.js").read_text(encoding="utf-8"))
                 (work / "forest.pck").write_bytes(b"new forest")
                 web.publish(work, template, out)
+            self.assertNotEqual(self.read_version(out), version)
             self.assertNotEqual(worker, (out / "sw.js").read_text(encoding="utf-8"))
 
     def test_web_shader_preserves_data_and_applies_transfer_once(self):

@@ -1,7 +1,7 @@
 /* global Engine, document, window, location, navigator, history, URL, requestAnimationFrame, matchMedia, DecompressionStream, Blob, Response, fetch, AbortSignal, URLSearchParams, console */
 'use strict'
 
-const { packs, wasm, engine: engineHash } = JSON.parse(document.getElementById('manifest').textContent)
+const { packs, wasm, engine: engineHash, version } = JSON.parse(document.getElementById('manifest').textContent)
 const params = new URLSearchParams(location.search)
 const course = params.get('course')
 const requested = course !== 'core' && Object.hasOwn(packs, course)
@@ -14,6 +14,8 @@ const percent = document.getElementById('percent')
 const actions = document.getElementById('actions')
 const retry = document.getElementById('retry')
 const back = document.getElementById('back')
+const menu = document.getElementById('tour-menu')
+const settings = document.getElementById('settings-panel')
 const browse = document.getElementById('browse')
 const picker = document.getElementById('picker')
 const courses = document.getElementById('courses')
@@ -107,6 +109,7 @@ window.DragonTour = {
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   requestFullscreen: window.tourApp.requestFullscreen,
   setup(json) {
+    window.tourApp.setupUpdates(settings, version)
     for (const [id, name] of Object.entries(JSON.parse(json))) {
       const button = document.createElement('button')
       button.value = id
@@ -135,9 +138,12 @@ window.DragonTour = {
     window.addEventListener('online', markCourses)
     window.addEventListener('offline', markCourses)
   },
-  offer(allowed) {
-    browse.hidden = !allowed
-    if (!allowed && picker.open) picker.close()
+  offer(mode) {
+    menu.dataset.mode = mode
+    menu.hidden = !mode
+    browse.hidden = mode !== 'courses'
+    if (menu.hidden && settings.open) settings.close()
+    if (browse.hidden && picker.open) picker.close()
   },
   request(id, title) {
     if (id === first) return

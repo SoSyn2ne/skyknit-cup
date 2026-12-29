@@ -170,18 +170,26 @@ def publish_shell(out, packs, wasm_size, binaries):
     html = html.replace("__TOUR_STYLE__", (SOURCE / "play.css").read_text(encoding="utf-8"))
     html = html.replace("__TOUR_APP__", (SOURCE / "app.js").read_text(encoding="utf-8"))
     html = html.replace("__TOUR_BOOT__", (SOURCE / "play.js").read_text(encoding="utf-8"))
+
+    # Hash the shell before embedding its own version. Pack URLs include content hashes.
+    assets = ["godot.js", *WORKLETS, "manifest.webmanifest", "apple-touch-icon.png",
+              *icons, *(f"{key}.jpg" for key in COURSES)]
+    worker = (SOURCE / "sw.js").read_text(encoding="utf-8")
+    digest = hashlib.sha256(worker.encode())
+    digest.update(html.encode())
+    digest.update(json.dumps(manifest).encode())
+    for name in assets:
+        digest.update((out / name).read_bytes())
+    commit = os.environ.get("GITHUB_SHA", "").lower()
+    version = commit[:7] if re.fullmatch(r"[0-9a-f]{40}", commit) else digest.hexdigest()[:7]
+    manifest["version"] = version
     (out / "index.html").write_text(html.replace("__TOUR_MANIFEST__", json.dumps(manifest)),
                                     encoding="utf-8", newline="\n")
 
-    # Use a separate shell cache for each release. Unchanged multi-megabyte
-    # packs are keyed by content and can survive a change to the UI.
-    shell = ["index.html", "godot.js", *WORKLETS, "manifest.webmanifest", "apple-touch-icon.png",
-             *icons, *(f"{key}.jpg" for key in COURSES)]
-    worker = (SOURCE / "sw.js").read_text(encoding="utf-8")
-    version = hashlib.sha256(worker.encode())
-    for name in shell:
-        version.update((out / name).read_bytes())
-    files = {"version": version.hexdigest()[:16], "shell": shell, "binaries": binaries}
+    # Keep the latest version outside the shell cache so older clients can discover it.
+    (out / "version.json").write_text(json.dumps({"version": version}), encoding="utf-8")
+    digest.update(version.encode())
+    files = {"version": digest.hexdigest()[:16], "shell": ["index.html", *assets], "binaries": binaries}
     (out / "sw.js").write_text(worker.replace("self.__TOUR_FILES__", json.dumps(files), 1),
                                encoding="utf-8", newline="\n")
 

@@ -1,4 +1,4 @@
-/* global navigator, window, document, location, URL, matchMedia, setTimeout */
+/* global navigator, window, document, location, URL, matchMedia, setTimeout, fetch, AbortSignal */
 'use strict'
 
 window.tourApp = (() => {
@@ -72,6 +72,72 @@ window.tourApp = (() => {
   }
 
   const scope = new URL('./', location.href).href
+
+  async function updateWorker() {
+    const registration = await navigator.serviceWorker?.getRegistration(scope)
+    // Leave the waiting worker in place until all open games have closed.
+    if (registration?.scope === scope) await registration.update()
+  }
+
+  function setupUpdates(panel, current) {
+    const latest = document.getElementById('latest-version')
+    const status = document.getElementById('version-status')
+    const button = document.getElementById('check-update')
+    document.getElementById('current-version').textContent = current
+    let sequence = 0
+
+    function display(state, message, version = '—') {
+      panel.dataset.state = state
+      latest.textContent = version
+      status.textContent = message
+      button.disabled = state === 'checking'
+    }
+
+    async function check() {
+      if (!panel.open) return
+      const request = ++sequence
+      if (!navigator.onLine) {
+        display('offline', '오프라인이에요. 인터넷에 연결하면 다시 확인할게요.')
+        return
+      }
+      display('checking', '최신 버전을 확인하고 있어요.')
+      try {
+        // Read the deployed release directly, even when the running game is cached.
+        const response = await fetch('version.json?t=' + Date.now(), {
+          cache: 'no-store', signal: AbortSignal.timeout(8000),
+        })
+        if (!response.ok) throw Error('Version unavailable')
+        const { version } = await response.json()
+        if (typeof version !== 'string' || !/^[0-9a-f]{7}$/.test(version)) throw Error('Invalid version')
+        if (request !== sequence) return
+        if (version === current) {
+          const time = new Date().toTimeString().slice(0, 8)
+          display('current', '최신 버전 사용 중 · ' + time + ' 확인', version)
+        } else {
+          display('available', '새 버전이 있어요. 게임 앱과 탭을 모두 닫고 다시 열어 주세요.', version)
+          updateWorker().catch(() => {
+            if (request === sequence) display('available', '새 버전이 있어요. 연결을 확인하고 다시 시도해 주세요.', version)
+          })
+        }
+      } catch {
+        if (request === sequence) display('error', '확인에 실패했어요. 잠시 후 다시 시도해 주세요.')
+      }
+    }
+
+    document.getElementById('settings').onclick = () => {
+      panel.showModal()
+      check()
+    }
+    button.onclick = check
+    document.getElementById('settings-close').onclick = () => panel.close()
+    panel.onclose = () => {
+      sequence++
+      document.getElementById('game').focus({ preventScroll: true })
+    }
+    window.addEventListener('online', check)
+    window.addEventListener('offline', check)
+  }
+
   async function register() {
     const workers = navigator.serviceWorker
     if (!workers) return
@@ -102,5 +168,5 @@ window.tourApp = (() => {
     }
   }
 
-  return { ready, savedCourses, closeHelp, requestFullscreen }
+  return { ready, savedCourses, closeHelp, requestFullscreen, setupUpdates }
 })()

@@ -48,6 +48,44 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 94 })
 }
 
+async function versions(page, offline = false) {
+  const panel = page.locator('#settings-panel')
+  const check = page.getByRole('button', { name: '업데이트 확인' })
+  await page.locator('#settings').tap({ timeout: 5000 })
+  const current = await panel.locator('#current-version').textContent()
+  assert.match(current, /^[0-9a-f]{7}$/)
+  const state = offline ? 'offline' : 'current'
+  const wait = expected => page.locator('#settings-panel[data-state="' + expected + '"]').waitFor({ timeout: 12000 })
+  const latest = panel.locator('#latest-version')
+  await wait(state)
+  assert.equal(await latest.textContent(), offline ? '—' : current)
+  if (!offline && url.hostname === '127.0.0.1') {
+    // Keep the running game and its saves intact while the server advertises a new release.
+    const newer = current === 'abc1234' ? '0123456' : 'abc1234'
+    for (const [version, expected] of [[newer, 'available'], ['invalid', 'error']]) {
+      await page.route('**/version.json?*', route => route.fulfill({ json: { version } }), { times: 1 })
+      await check.tap()
+      await wait(expected)
+      assert.equal(await latest.textContent(), expected === 'available' ? newer : '—')
+      assert.equal(await panel.locator('#current-version').textContent(), current)
+    }
+  }
+  const request = offline ? null : page.waitForResponse(r => new URL(r.url()).pathname === url.pathname + 'version.json')
+  await check.tap()
+  if (request) {
+    const response = await request
+    assert(!response.fromServiceWorker())
+    assert.equal((await response.json()).version, current)
+  }
+  await wait(state)
+  assert.equal(await latest.textContent(), offline ? '—' : current)
+  if (!offline) assert.match(await panel.locator('#version-status').textContent(), /\d+:\d\d:\d\d/)
+  await shot(page, offline ? 'version-offline' : 'version-current')
+  await panel.getByRole('button', { name: '설정 닫기' }).tap()
+  await panel.waitFor({ state: 'hidden' })
+  return current
+}
+
 async function motion(page) {
   const sample = await page.evaluate(async () => {
     const canvas = document.querySelector('canvas')
@@ -139,6 +177,11 @@ async function desktop() {
   await page.keyboard.up('Space')
   assert(!await page.locator('#browse').isVisible())
   await page.keyboard.press('Escape')
+  await page.locator('#settings').click()
+  await page.locator('#settings-panel[data-state="current"]').waitFor({ timeout: 12000 })
+  await page.keyboard.press('Escape')
+  await page.locator('#settings-panel').waitFor({ state: 'hidden' })
+  assert(await page.locator('#settings').isVisible())
   await page.keyboard.press('Backspace')
   await page.locator('#browse').waitFor()
   await page.close()
@@ -200,6 +243,7 @@ async function pwa() {
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
   assert.deepEqual(installabilityErrors, [])
   report.install = { id: manifest.id, display: manifest.display, icons: manifest.icons.length }
+  report.version = await versions(first)
   assert.equal(await first.evaluate(() => navigator.serviceWorker.controller?.scriptURL), new URL('sw.js', url).href)
   assert.equal(await first.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration('../'))), false)
   const stored = async page => page.evaluate(async () => {
@@ -226,6 +270,7 @@ async function pwa() {
   assert(await first.evaluate(() => !document.fullscreenElement))
   await first.touchscreen.tap(780, 355)
   await first.waitForFunction(() => document.fullscreenElement === document.documentElement, null, { timeout: 8000 })
+  assert(!await first.locator('#settings').isVisible())
   await first.evaluate(() => document.exitFullscreen())
   // Denying a later request must not interrupt the race or reject outside the handler.
   await first.evaluate(() => {
@@ -251,6 +296,7 @@ async function pwa() {
   await offline.goto(url.href)
   await ready(offline, 'forest')
   report.offline = await motion(offline)
+  assert.equal(await versions(offline, true), report.version)
   await offline.locator('#browse').tap()
   assert(!await offline.locator('#install').isVisible())
   await offline.locator('[value=lava]:disabled').waitFor()
