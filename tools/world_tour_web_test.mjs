@@ -132,6 +132,7 @@ async function desktop() {
   await shot(page, 'wide')
   await page.keyboard.press('Enter')
   await page.waitForTimeout(4200)
+  assert(await page.evaluate(() => !document.fullscreenElement))
   await page.keyboard.down('Space')
   await page.waitForTimeout(400)
   await shot(page, 'boost')
@@ -158,11 +159,21 @@ async function mobile() {
   }
   await page.waitForTimeout(3800)
   assert(!await page.locator('#browse').isVisible())
+  assert(await page.evaluate(() => document.fullscreenElement === document.documentElement))
   report.touch = await motion(page)
+  // Rotate the emulated device. Chromium cannot resize the host window in fullscreen.
+  const cdp = await page.context().newCDPSession(page)
   for (const [width, height] of [[844,390], [390,844], [320,568], [844,390]]) {
-    await page.setViewportSize({ width, height })
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width, height, screenWidth: width, screenHeight: height, mobile: true, deviceScaleFactor: 2,
+    })
+    await page.waitForFunction(([w, h]) => window.innerWidth === w && window.innerHeight === h, [width, height])
+    assert(await page.evaluate(() => document.fullscreenElement === document.documentElement))
     await page.waitForTimeout(350)
-    await shot(page, 'touch-' + width + '-' + (report.rotated ? 'paused' : 'flying'))
+    // page.screenshot() would restore Playwright's original landscape viewport.
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 94 })
+    const name = 'touch-' + width + '-' + (report.rotated ? 'paused' : 'flying')
+    fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(data, 'base64'))
     report.rotated = true
   }
   await page.touchscreen.tap(775, 357)
@@ -185,7 +196,7 @@ async function pwa() {
   assert.equal(manifest.id, url.href)
   assert.equal(manifest.scope, url.href)
   assert.equal(manifest.startUrl, url.href)
-  assert.equal(manifest.display, 'kStandalone')
+  assert.equal(manifest.display, 'kFullscreen')
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
   assert.deepEqual(installabilityErrors, [])
   report.install = { id: manifest.id, display: manifest.display, icons: manifest.icons.length }
@@ -211,12 +222,32 @@ async function pwa() {
   await first.locator('#install').tap()
   await first.locator('#install-help').waitFor()
   await shot(first, 'pwa-install')
+  await first.locator('#close').tap()
+  assert(await first.evaluate(() => !document.fullscreenElement))
+  await first.touchscreen.tap(780, 355)
+  await first.waitForFunction(() => document.fullscreenElement === document.documentElement, null, { timeout: 8000 })
+  await first.evaluate(() => document.exitFullscreen())
+  // Denying a later request must not interrupt the race or reject outside the handler.
+  await first.evaluate(() => {
+    document.documentElement.requestFullscreen = async () => {
+      window.denied = true
+      throw new TypeError('Fullscreen denied')
+    }
+  })
+  await first.keyboard.press('r')
+  await first.waitForFunction(() => window.denied, null, { timeout: 8000 })
+  await first.waitForTimeout(4100)
+  assert(await first.evaluate(() => !document.fullscreenElement))
+  report.windowedFlight = await motion(first)
   await first.close()
 
   await context.setOffline(true)
   const offline = observe(await context.newPage())
-  // Mimic a home-screen launch without the original course query.
-  await offline.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+  // Mimic a fullscreen home-screen launch without the original course query.
+  await offline.addInitScript(() => {
+    const query = window.matchMedia.bind(window)
+    window.matchMedia = media => query(media === '(display-mode: fullscreen)' ? 'all' : media)
+  })
   await offline.goto(url.href)
   await ready(offline, 'forest')
   report.offline = await motion(offline)
@@ -243,6 +274,7 @@ async function pwa() {
   await offline.touchscreen.tap(780, 355)
   await offline.waitForTimeout(4200)
   assert(!await offline.locator('#browse').isVisible())
+  assert(await offline.evaluate(() => !document.fullscreenElement))
   report.offlineFlight = await motion(offline)
   await shot(offline, 'pwa-flight')
   await context.close()

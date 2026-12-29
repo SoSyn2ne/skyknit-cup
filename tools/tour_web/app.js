@@ -4,11 +4,12 @@
 window.tourApp = (() => {
   const install = document.getElementById('install')
   const help = document.getElementById('install-help')
-  const standalone = matchMedia('(display-mode: standalone)')
+  const fullscreen = matchMedia('(display-mode: fullscreen)')
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
   let prompt
-  let installed = Boolean(navigator.standalone)
+  // Only the launch mode identifies an app. A browser tab can go fullscreen mid-race.
+  let installed = Boolean(navigator.standalone) || matchMedia('(display-mode: standalone)').matches || fullscreen.matches
 
   function closeHelp() {
     help.hidden = true
@@ -16,7 +17,7 @@ window.tourApp = (() => {
   }
 
   function refresh() {
-    install.hidden = !window.isSecureContext || installed || standalone.matches
+    install.hidden = !window.isSecureContext || installed
     closeHelp()
   }
 
@@ -30,8 +31,18 @@ window.tourApp = (() => {
     prompt = null
     refresh()
   })
-  standalone.addEventListener('change', refresh)
   refresh()
+
+  async function requestFullscreen() {
+    if (fullscreen.matches || document.fullscreenElement || !document.fullscreenEnabled) return
+    if (navigator.userActivation?.isActive === false) return
+    try {
+      // Keep the course selector and recovery controls in the same view as the canvas.
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+    } catch {
+      // The browser may deny fullscreen. The race can continue in the current viewport.
+    }
+  }
 
   install.onclick = async () => {
     if (!help.hidden) return closeHelp()
@@ -91,5 +102,5 @@ window.tourApp = (() => {
     }
   }
 
-  return { ready, savedCourses, closeHelp }
+  return { ready, savedCourses, closeHelp, requestFullscreen }
 })()

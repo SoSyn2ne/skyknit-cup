@@ -94,7 +94,7 @@ void fragment() {
             # Relative IDs resolve against the host root. Inherit the subpath from start_url.
             self.assertNotIn("id", app)
             self.assertEqual([app[k] for k in ("start_url", "scope")], ["./"] * 2)
-            self.assertEqual(app["display"], "standalone")
+            self.assertEqual(app["display"], "fullscreen")
             self.assertEqual(app["orientation"], "landscape")
             self.assertEqual(app["name"], "드래곤 레이스")
             sizes = {(icon["sizes"], icon["purpose"]) for icon in app["icons"]}

@@ -221,6 +221,7 @@ func can_advance() -> bool:
 	return touring and race.finished and Catalog.ids().find(race.route.id)+1 < Catalog.ids().size()
 
 func launch_run() -> void:
+	if web and phone: web.shell.requestFullscreen()
 	if race.finished or race.running: race.reset()
 	prepare_run()
 	sight = Vector3.FORWARD

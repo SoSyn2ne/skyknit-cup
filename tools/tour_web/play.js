@@ -105,6 +105,7 @@ window.DragonTour = {
   cancelled: false,
   choice: '',
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  requestFullscreen: window.tourApp.requestFullscreen,
   setup(json) {
     for (const [id, name] of Object.entries(JSON.parse(json))) {
       const button = document.createElement('button')
