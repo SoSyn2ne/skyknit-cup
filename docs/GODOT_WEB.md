@@ -21,7 +21,7 @@
 
 ## 앱 설치하기
 
-[월드 투어](https://sosyn2ne.github.io/skyknit-cup/play/) 첫 화면에서 **앱 설치**를 누릅니다. 자유 비행의 **코스 목록**에서도 설치할 수 있습니다. 브라우저의 설치 창이 열리면 설치를 확인합니다. 설치 창이 뜨지 않을 때는 아래 방법을 사용하세요.
+[월드 투어](https://sosyn2ne.github.io/skyknit-cup/play/) 첫 화면이나 **코스 목록**에서 **앱 설치**를 누르면 브라우저의 설치 창을 바로 요청합니다. 설치를 취소하면 브라우저가 [다음 설치 요청](https://web.dev/learn/pwa/installation-prompt)을 제공할 때까지 버튼이 사라질 수 있습니다. 버튼이 보이지 않으면 **코스 목록 → 설치 방법**을 누르세요. 메신저 안에서 열었다면 휴대폰 기본 브라우저로 링크를 여세요.
 
 - **PC**에서 [Chrome](https://support.google.com/chrome/answer/9658361?hl=ko&co=GENIE.Platform%3DDesktop) 또는 [Edge](https://support.microsoft.com/en-us/microsoft-edge/install-manage-or-uninstall-apps-in-microsoft-edge-0c156575-a94a-45e4-a54f-3a84846f6113)의 주소창에 설치 아이콘이 보이면 누릅니다. 바탕 화면 바로 가기 옵션이 있으면 선택하세요. Chrome에서 나중에 바로 가기를 만들려면 `chrome://apps`에서 드래곤 레이스를 오른쪽 클릭하고 **바로가기 만들기**를 선택하세요.
 - [Android Chrome](https://support.google.com/chrome/answer/9658361?hl=ko&co=GENIE.Platform%3DAndroid)에서는 **⋮ → 홈 화면에 추가 → 설치**를 선택합니다.

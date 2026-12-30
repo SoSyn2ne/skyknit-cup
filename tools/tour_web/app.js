@@ -4,21 +4,28 @@
 window.tourApp = (() => {
   const install = document.getElementById('install')
   const installHome = document.getElementById('install-home')
+  const how = document.getElementById('install-how')
   const guide = document.getElementById('install-guide')
   const help = document.getElementById('install-help')
   const fullscreen = matchMedia('(display-mode: fullscreen)')
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
   let prompt
+  let installing = false
+  let webInstall = window.top === window && typeof navigator.install === 'function'
   // Only the launch mode identifies an app. A browser tab can go fullscreen mid-race.
   let installed = Boolean(navigator.standalone) || matchMedia('(display-mode: standalone)').matches || fullscreen.matches
 
   function refresh() {
-    installHome.hidden = install.hidden = !window.isSecureContext || installed
+    const available = window.isSecureContext && !installed && !installing
+    const direct = Boolean(prompt) || webInstall
+    installHome.hidden = install.hidden = !available || !direct
+    how.hidden = !available || direct
     if (installed && guide.open) guide.close()
   }
 
   window.addEventListener('beforeinstallprompt', event => {
+    if (installed || typeof event.prompt !== 'function') return
     event.preventDefault()
     prompt = event
     refresh()
@@ -51,20 +58,30 @@ window.tourApp = (() => {
   }
 
   async function installApp() {
-    if (prompt) {
-      const request = prompt
-      prompt = null
-      try {
+    if (installing || installed || (!prompt && !webInstall)) return
+    // Each event is single-use. Invoke the native UI in this exact tap.
+    const request = prompt
+    prompt = null
+    installing = true
+    refresh()
+    try {
+      if (request) {
         await request.prompt()
-        if ((await request.userChoice).outcome === 'accepted') {
-          installed = true
-          refresh()
-        }
-        return
-      } catch {
-        // A browser may withdraw the prompt. Keep the menu route available.
+        if ((await request.userChoice).outcome === 'accepted') installed = true
+      } else {
+        await navigator.install()
+        installed = true
       }
+    } catch (err) {
+      // A withdrawn prompt cannot be reused. Manual help is a separate action.
+      if (!request && err?.name !== 'AbortError') webInstall = false
+    } finally {
+      installing = false
+      refresh()
     }
+  }
+  installHome.onclick = install.onclick = installApp
+  how.onclick = () => {
     if (apple) {
       help.textContent = 'Safari에서 공유 → 홈 화면에 추가를 누르세요. 웹 앱으로 열기가 보이면 켠 뒤 추가를 누르세요.'
     } else if (/Android/.test(navigator.userAgent)) {
@@ -74,7 +91,6 @@ window.tourApp = (() => {
     }
     guide.showModal()
   }
-  installHome.onclick = install.onclick = installApp
   document.getElementById('install-close').onclick = () => guide.close()
 
   const scope = new URL('./', location.href).href

@@ -248,7 +248,6 @@ async function portrait() {
   assert.deepEqual(size, [1688, 780], 'portrait phones must start in a landscape playfield')
   assert(await page.evaluate(() => window.locks.some(lock => lock.landscapeSplash && lock.direction === 'landscape')),
     'start in landscape while the engine is downloading')
-  assert(await page.locator('#install-home').isVisible())
   await page.locator('#browse').tap()
   await page.locator('#courses button[value=forest]').waitFor({ timeout: 4000 })
   await shot(page, 'portrait-courses')
@@ -277,9 +276,18 @@ async function pwa() {
     viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, acceptDownloads: false,
   })
   const first = observe(await context.newPage())
+  // Exercise browser decisions deterministically without installing on the test host.
+  await first.addInitScript(() => {
+    Object.defineProperty(navigator, 'install', { value: undefined })
+    window.addEventListener('beforeinstallprompt', event => {
+      if (!event.isTrusted) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }, { capture: true })
+  })
   await first.goto(new URL('?course=forest', url).href)
   await ready(first, 'forest')
-  assert(await first.locator('#install-home').isVisible())
+  assert(!await first.locator('#install-home').isVisible(), 'no install button without a browser prompt')
   const cdp = await context.newCDPSession(first)
   const { manifest, errors: manifestErrors } = await cdp.send('Page.getAppManifest')
   assert.deepEqual(manifestErrors, [])
@@ -297,29 +305,36 @@ async function pwa() {
     const data = await window.caches.open('dragon-tour:' + new URL('./', location.href).href + 'data')
     return (await data.keys()).map(entry => new URL(entry.url).pathname.split('/').pop().split('-')[0]).sort()
   })
-  // Exercise the lobby shortcut without installing anything on the host OS.
-  await first.evaluate(() => {
-    const prompt = new Event('beforeinstallprompt', { cancelable: true })
-    prompt.prompt = () => { window.promptGesture = navigator.userActivation.isActive }
-    prompt.userChoice = Promise.resolve({ outcome: 'dismissed' })
-    window.dispatchEvent(prompt)
-  })
+  const offer = outcome => first.evaluate(choice => {
+    const request = new Event('beforeinstallprompt', { cancelable: true })
+    request.prompt = () => {
+      window.prompts ??= []
+      window.prompts.push(navigator.userActivation.isActive)
+    }
+    request.userChoice = Promise.resolve({ outcome: choice })
+    return !window.dispatchEvent(request)
+  }, outcome)
+  assert(await offer('dismissed'))
   await first.locator('#install-home').tap()
-  assert.equal(await first.evaluate(() => window.promptGesture), true)
-  assert(await first.locator('#install-home').isVisible())
-  await first.locator('#install-home').tap()
-  await first.locator('#install-guide').waitFor({ timeout: 4000 })
-  await first.locator('#install-close').tap()
+  assert.deepEqual(await first.evaluate(() => window.prompts), [true])
+  assert(!await first.locator('#install-home').isVisible())
+  assert(!await first.locator('#install-guide').isVisible())
   await first.locator('#browse').tap()
   await first.locator('[value=forest][data-saved]').waitFor()
   assert.deepEqual(await stored(first), ['core', 'forest', 'godot.wasm.bin'])
-  assert(await first.locator('#install').isVisible())
-  await first.locator('#install').tap()
+  assert(!await first.locator('#install').isVisible())
+  await first.getByRole('button', { name: '설치 방법' }).tap()
   await first.locator('#install-help').waitFor()
   await shot(first, 'pwa-install')
   await first.locator('#install-close').tap()
-  await first.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  assert(await offer('accepted'))
+  assert(!await first.locator('#install-how').isVisible())
+  await first.locator('#install').tap()
+  assert.deepEqual(await first.evaluate(() => window.prompts), [true, true])
+  assert(!await first.locator('#install-guide').isVisible())
   assert(!await first.locator('#install').isVisible())
+  await first.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  assert(!await first.locator('#install-how').isVisible())
   await first.locator('#close').tap()
   assert(!await first.locator('#install-home').isVisible())
   assert(await first.evaluate(() => !document.fullscreenElement))
@@ -355,6 +370,7 @@ async function pwa() {
   assert.equal(await versions(offline, true), report.version)
   await offline.locator('#browse').tap()
   assert(!await offline.locator('#install').isVisible())
+  assert(!await offline.locator('#install-how').isVisible())
   await offline.locator('[value=lava]:disabled').waitFor()
   assert.equal(await offline.locator('#courses button:enabled').count(), 1)
   await shot(offline, 'pwa-offline')
