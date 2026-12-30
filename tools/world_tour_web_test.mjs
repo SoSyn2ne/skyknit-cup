@@ -182,6 +182,7 @@ async function desktop() {
   await page.keyboard.press('Escape')
   await page.locator('#settings-panel').waitFor({ state: 'hidden' })
   assert(await page.locator('#settings').isVisible())
+  assert(await page.locator('#game:focus').count(), 'closing settings returns keyboard input to the game')
   await page.keyboard.press('Backspace')
   await page.locator('#browse').waitFor()
   await page.close()
@@ -206,16 +207,17 @@ async function mobile() {
   report.touch = await motion(page)
   // Rotate the emulated device. Chromium cannot resize the host window in fullscreen.
   const cdp = await page.context().newCDPSession(page)
-  for (const [width, height] of [[844,390], [390,844], [320,568], [844,390]]) {
+  for (const [width, height, dpr = 2] of [[844,390], [390,844], [320,568], [780,360,3], [844,390]]) {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width, height, screenWidth: width, screenHeight: height, mobile: true, deviceScaleFactor: 2,
+      width, height, screenWidth: width, screenHeight: height, mobile: true, deviceScaleFactor: dpr,
     })
     await page.waitForFunction(([w, h]) => window.innerWidth === w && window.innerHeight === h, [width, height])
     assert(await page.evaluate(() => document.fullscreenElement === document.documentElement))
     await page.waitForTimeout(350)
     // page.screenshot() would restore Playwright's original landscape viewport.
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 94 })
-    assert(await page.evaluate(() => document.querySelector('canvas').width > document.querySelector('canvas').height))
+    const size = await page.locator('canvas').evaluate(canvas => [canvas.width, canvas.height])
+    assert.deepEqual(size, dpr === 3 ? [1920, 886] : [Math.max(width, height) * dpr, Math.min(width, height) * dpr])
     assert(!await page.locator('#settings').isVisible(), 'rotation must keep the race running')
     const name = 'touch-' + width + '-' + (report.rotated ? 'rotated' : 'flying')
     fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(data, 'base64'))

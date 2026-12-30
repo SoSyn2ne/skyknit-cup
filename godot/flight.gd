@@ -8,6 +8,7 @@ const Profile = preload("res://tour/profile.gd")
 var profile := Profile.new()
 var pad := preload("res://tour/gamepad.gd").new()
 var phone := OS.has_feature("mobile") or "--phone" in OS.get_cmdline_user_args()
+var snap_on_start := false
 var touch := preload("res://tour/touch.gd").new()
 var pace := preload("res://tour/pace.gd").new()
 var ghost := preload("res://tour/ghost.gd").new()
@@ -138,6 +139,8 @@ func back_phone() -> void:
 func select_course(id: String, as_tour := touring) -> void:
 	if (race and race.running) or not Catalog.BOOK.has(id): return
 	if web and not await web.open(id): return
+	# Course previews and shader warm-up move the camera discontinuously.
+	if phone: get_tree().physics_interpolation = false
 	touring = as_tour
 	get_window().title = "드래곤 레이스 · " + Catalog.BOOK[id].title
 	var laps := 1 if touring else free_laps
@@ -226,8 +229,13 @@ func launch_run() -> void:
 	prepare_run()
 	sight = Vector3.FORWARD
 	race.start()
+	if phone:
+		# Render between 60 Hz ticks without changing the race clock or ghost samples.
+		get_tree().physics_interpolation = true
+		snap_on_start = true
 
 func settle() -> void:
+	if phone: get_tree().physics_interpolation = false
 	if not touring: return
 	var previous := profile.unlocked_gear()
 	awarded = profile.settle(race.route.id,race.goals.mask(race))
@@ -470,6 +478,9 @@ func advance(dt: float, stick: Vector2, boost: bool, brake := false) -> void:
 	hud.delta_time = maxf(0.,hud.delta_time-dt)
 	ghost.show_track(race,pace.prior,body.id,profile.ghost_enabled)
 	stream.advance(race)
+	if phone and (snap_on_start or count != race.recoveries):
+		reset_physics_interpolation()
+		snap_on_start = false
 	var flow := rush*motion_scale*(1.-hud.fade) if not hud.reduced_motion else 0.
 	var focus := Vector2(.5,.5)
 	var aim := camera.position+race.direction*80.

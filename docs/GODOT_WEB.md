@@ -71,6 +71,14 @@ node tools/world_tour_web_test.mjs http://127.0.0.1:8080/play/ --pwa
 node tools/world_tour_web_test.mjs http://127.0.0.1:8080/play/ --portrait
 ```
 
+휴대폰에서는 비행 중 카메라와 드래곤의 위치를 60Hz 물리 프레임 사이에서 보간합니다. 타이머, 관문과 고스트는 기존 물리 스텝을 따릅니다. 고밀도 화면의 합성 폭은 최대 1920픽셀로 제한하고 3D 렌더링은 기존 1344픽셀 기준을 유지합니다.
+
+아래 명령의 `--fixed-fps`를 60, 90, 120으로 바꿔 240프레임 동안의 움직임과 일시 정지, 이탈 복귀, 재출발을 검사합니다. 실제 휴대폰의 GPU 성능은 별도로 측정해야 합니다.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 120 --path godot --script res://tests/phone_frames.gd -- --phone
+```
+
 ## 배포 구조와 출처
 
 - [빌드 도구](../tools/world_tour_web.py)는 Web 프리셋으로 내보낸 각 파일의 전체 경로와 `.import` 리매핑을 확인합니다. Godot의 PCKPacker로 공통 파일과 열 지역을 분리합니다. 첫 실행에는 공통 파일과 선택한 지역만 로드하고, 이후 성공적으로 받은 지역은 탭을 닫을 때까지 다시 사용합니다.

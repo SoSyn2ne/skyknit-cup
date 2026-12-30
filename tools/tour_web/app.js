@@ -147,15 +147,14 @@ window.tourApp = (() => {
     }
 
     document.getElementById('settings').onclick = () => {
+      // A dialog restores its previous focus before the queued close event fires.
+      document.getElementById('game').focus({ preventScroll: true })
       panel.showModal()
       check()
     }
     button.onclick = check
     document.getElementById('settings-close').onclick = () => panel.close()
-    panel.onclose = () => {
-      sequence++
-      document.getElementById('game').focus({ preventScroll: true })
-    }
+    panel.onclose = () => { sequence++ }
     window.addEventListener('online', check)
     window.addEventListener('offline', check)
   }

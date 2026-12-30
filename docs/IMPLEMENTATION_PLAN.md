@@ -28,6 +28,8 @@
 
 28c-1. `tools/tour_web/`에서 모바일 게임을 처음부터 가로로 배치하고 전체화면에서 가로 방향 잠금을 요청한다. 세로 뷰포트에서는 웹 화면을 회전하고 Godot의 터치 좌표에 역변환을 적용한다. 브라우저의 설치 요청을 받거나 직접 설치 API를 사용할 수 있을 때만 앱 설치 버튼을 표시하고, 수동 설치 방법은 코스 목록에 둔다. 방향 잠금 거부, 회전 전후 터치·다중 입력, 설치 요청의 취소·재발급·완료와 설치 앱의 오프라인 재실행을 검증한다.
 
+28c-2. `godot/flight.gd`에서 모바일 레이스 중 렌더링 위치를 보간하고, 재시작과 복귀 시 이전 위치를 초기화한다. 고밀도 모바일 웹의 합성 해상도에 상한을 두고 기존 3D 렌더링 예산을 유지한다. 60·90·120Hz 모의 실행의 이동 간격, 실제 웹 화면의 렌더링 크기, 터치 위치와 완주를 검증한다.
+
 29. **신규 수호수 4번: 별빛 청룡(`azure-dragon`).** `tools/blender/tour_azure_dragon.py`로 Blender 4.5 백그라운드 원본과 `godot/art/guardians/azure_dragon.glb`(공통 리그 `HeadRig`, `JawRig`, `WingRig_L/R`, `WingTip_L/R`, `Eye_L/R`, `TailRig_1..5`, `Arm_L/R`, `Paw_L/R`, `Ear_L/R`, `Scarf_0/1`, `AccessorySocket_Back`)를 생성하고, `tools/make_azure_audio.py`로 48kHz 스테레오 WAV 3종(`call_azure.wav`, `azure_a.wav`, `azure_b.wav`)을 합성한다. `profile.gd`, `guardian.gd`(유영형 날개 파동·S자 꼬리 횡파·급강하 접힘), `regalia.gd`, `flight_audio.gd`, `world_tour_mobile_source.py`를 연동하고, 실패 테스트 선작성 → 4수호수 동일 궤적/기록·음향·터치·웹 빌드·데스크톱/모바일 실화면 캡처 검수까지 완료한다.
 
 30. **신규 코스 11번: 황동 시계탑 도시(`clockwork`).** 원화 구도 → 3.5~4.0km 폐곡선 블록아웃 → 전용 Blender 3D 에셋(대시계탑, 회전 황동 톱니, 진자교, 증기 굴뚝) → 프로시저럴 오케스트라 BGM·환경음 → 경로·회전 톱니 도전·바람길 배치 → 전후 비교·전 수호수 완주·모바일 터치 완주·웹 `.pck` 분할 로드 검증을 마친다. 기존 10코스 월드 투어와 저장 호환성을 보존한다.

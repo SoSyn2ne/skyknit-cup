@@ -246,7 +246,8 @@ function fitPhone() {
   const width = Math.max(innerWidth, innerHeight)
   // Keep room for both hands on near-square foldable screens.
   const height = Math.min(innerWidth, innerHeight, Math.floor(width * .75))
-  const scale = Math.max(devicePixelRatio, 448 / width, 268 / height)
+  // Keep the full 1344px 3D pass. Bound the larger HUD/composite surface on dense phones.
+  const scale = Math.max(Math.min(devicePixelRatio, 1920 / width), 448 / width, 268 / height)
   window.DragonTour.rotated = rotated
   document.body.classList.toggle('rotated', rotated)
   document.body.style.width = width + 'px'
