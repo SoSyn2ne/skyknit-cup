@@ -291,7 +291,7 @@ func _input(event:InputEvent) -> void:
 		if pad.active:
 			if race.drift.side: race.drift.cancel()
 			pad.release()
-		var tap:=touch.read(event,self)
+		var tap:=touch.read(event,self,web != null and web.shell.rotated)
 		if tap!=KEY_NONE:command(tap)
 		if event is InputEventScreenTouch:hud.queue_redraw()
 		return

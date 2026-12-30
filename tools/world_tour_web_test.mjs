@@ -215,13 +215,59 @@ async function mobile() {
     await page.waitForTimeout(350)
     // page.screenshot() would restore Playwright's original landscape viewport.
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 94 })
-    const name = 'touch-' + width + '-' + (report.rotated ? 'paused' : 'flying')
+    assert(await page.evaluate(() => document.querySelector('canvas').width > document.querySelector('canvas').height))
+    assert(!await page.locator('#settings').isVisible(), 'rotation must keep the race running')
+    const name = 'touch-' + width + '-' + (report.rotated ? 'rotated' : 'flying')
     fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(data, 'base64'))
     report.rotated = true
   }
+  await page.touchscreen.tap(810, 35)
+  await page.locator('#tour-menu[data-mode="paused"]').waitFor({ timeout: 5000 })
   await page.touchscreen.tap(775, 357)
   await page.waitForTimeout(600)
   report.resume = await motion(page)
+  await page.close()
+}
+
+async function portrait() {
+  const page = await open({ width: 390, height: 844 }, true)
+  await page.addInitScript(() => {
+    window.locks = []
+    Object.defineProperty(window.screen.orientation, 'lock', { value: async direction => {
+      window.locks.push({
+        direction, fullscreen: !!document.fullscreenElement,
+        landscapeSplash: !window.Engine && document.body.classList.contains('rotated'),
+      })
+      throw new Error('Orientation denied')
+    } })
+  })
+  await page.goto(new URL('?course=forest', url).href)
+  await ready(page, 'forest')
+  await shot(page, 'portrait-open')
+  const size = await page.locator('canvas').evaluate(c => [c.width, c.height])
+  assert.deepEqual(size, [1688, 780], 'portrait phones must start in a landscape playfield')
+  assert(await page.evaluate(() => window.locks.some(lock => lock.landscapeSplash && lock.direction === 'landscape')),
+    'start in landscape while the engine is downloading')
+  assert(await page.locator('#install-home').isVisible())
+  await page.locator('#browse').tap()
+  await page.locator('#courses button[value=forest]').waitFor({ timeout: 4000 })
+  await shot(page, 'portrait-courses')
+  await page.locator('#close').tap()
+  await versions(page)
+  // Physical portrait coordinates for clockwise 844 x 390 game coordinates.
+  const tap = (x, y) => page.touchscreen.tap(390 - y, x)
+  await tap(780, 355)
+  await page.waitForFunction(() => window.locks.some(lock => lock.fullscreen && lock.direction === 'landscape'),
+    null, { timeout: 7000 })
+  await page.waitForTimeout(4100)
+  assert(!await page.locator('#tour-menu').isVisible())
+  report.portrait = await motion(page)
+  await shot(page, 'portrait-flying')
+  await tap(810, 35)
+  await page.locator('#tour-menu[data-mode="paused"]').waitFor({ timeout: 5000 })
+  assert(!await page.locator('#install-home').isVisible())
+  await tap(775, 357)
+  await page.locator('#tour-menu').waitFor({ state: 'hidden', timeout: 4000 })
   await page.close()
 }
 
@@ -233,6 +279,7 @@ async function pwa() {
   const first = observe(await context.newPage())
   await first.goto(new URL('?course=forest', url).href)
   await ready(first, 'forest')
+  assert(await first.locator('#install-home').isVisible())
   const cdp = await context.newCDPSession(first)
   const { manifest, errors: manifestErrors } = await cdp.send('Page.getAppManifest')
   assert.deepEqual(manifestErrors, [])
@@ -250,23 +297,31 @@ async function pwa() {
     const data = await window.caches.open('dragon-tour:' + new URL('./', location.href).href + 'data')
     return (await data.keys()).map(entry => new URL(entry.url).pathname.split('/').pop().split('-')[0]).sort()
   })
-  await first.locator('#browse').tap()
-  await first.locator('[value=forest][data-saved]').waitFor()
-  assert.deepEqual(await stored(first), ['core', 'forest', 'godot.wasm.bin'])
-  // Test a cancelled prompt without installing anything on the host OS.
+  // Exercise the lobby shortcut without installing anything on the host OS.
   await first.evaluate(() => {
     const prompt = new Event('beforeinstallprompt', { cancelable: true })
     prompt.prompt = () => { window.promptGesture = navigator.userActivation.isActive }
     prompt.userChoice = Promise.resolve({ outcome: 'dismissed' })
     window.dispatchEvent(prompt)
   })
-  await first.locator('#install').tap()
+  await first.locator('#install-home').tap()
   assert.equal(await first.evaluate(() => window.promptGesture), true)
+  assert(await first.locator('#install-home').isVisible())
+  await first.locator('#install-home').tap()
+  await first.locator('#install-guide').waitFor({ timeout: 4000 })
+  await first.locator('#install-close').tap()
+  await first.locator('#browse').tap()
+  await first.locator('[value=forest][data-saved]').waitFor()
+  assert.deepEqual(await stored(first), ['core', 'forest', 'godot.wasm.bin'])
   assert(await first.locator('#install').isVisible())
   await first.locator('#install').tap()
   await first.locator('#install-help').waitFor()
   await shot(first, 'pwa-install')
+  await first.locator('#install-close').tap()
+  await first.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  assert(!await first.locator('#install').isVisible())
   await first.locator('#close').tap()
+  assert(!await first.locator('#install-home').isVisible())
   assert(await first.evaluate(() => !document.fullscreenElement))
   await first.touchscreen.tap(780, 355)
   await first.waitForFunction(() => document.fullscreenElement === document.documentElement, null, { timeout: 8000 })
@@ -295,6 +350,7 @@ async function pwa() {
   })
   await offline.goto(url.href)
   await ready(offline, 'forest')
+  assert(!await offline.locator('#install-home').isVisible())
   report.offline = await motion(offline)
   assert.equal(await versions(offline, true), report.version)
   await offline.locator('#browse').tap()
@@ -379,16 +435,17 @@ async function lap() {
 }
 
 try {
-  if (process.argv.includes('--pwa')) await pwa()
+  if (process.argv.includes('--portrait')) await portrait()
+  else if (process.argv.includes('--pwa')) await pwa()
   else if (process.argv.includes('--lap')) await lap()
   else {
     await desktop()
     await mobile()
   }
   assert.deepEqual(errors, [])
-  console.log('PASS', url.href, report.lap || report.offlineFlight || report.touch)
+  console.log('PASS', url.href, report.lap || report.offlineFlight || report.portrait || report.touch)
 } finally {
-  fs.writeFileSync(path.join(out, process.argv.includes('--pwa') ? 'pwa.json' : report.lap ? 'lap.json' : 'check.json'),
+  fs.writeFileSync(path.join(out, process.argv.includes('--pwa') ? 'pwa.json' : process.argv.includes('--portrait') ? 'portrait.json' : report.lap ? 'lap.json' : 'check.json'),
     JSON.stringify({ url: url.href, report, errors: errors.slice(0, 10) }, null, 2))
   await browser.close()
 }

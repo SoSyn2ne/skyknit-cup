@@ -3,6 +3,8 @@
 
 window.tourApp = (() => {
   const install = document.getElementById('install')
+  const installHome = document.getElementById('install-home')
+  const guide = document.getElementById('install-guide')
   const help = document.getElementById('install-help')
   const fullscreen = matchMedia('(display-mode: fullscreen)')
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -11,14 +13,9 @@ window.tourApp = (() => {
   // Only the launch mode identifies an app. A browser tab can go fullscreen mid-race.
   let installed = Boolean(navigator.standalone) || matchMedia('(display-mode: standalone)').matches || fullscreen.matches
 
-  function closeHelp() {
-    help.hidden = true
-    install.setAttribute('aria-expanded', 'false')
-  }
-
   function refresh() {
-    install.hidden = !window.isSecureContext || installed
-    closeHelp()
+    installHome.hidden = install.hidden = !window.isSecureContext || installed
+    if (installed && guide.open) guide.close()
   }
 
   window.addEventListener('beforeinstallprompt', event => {
@@ -33,19 +30,27 @@ window.tourApp = (() => {
   })
   refresh()
 
-  async function requestFullscreen() {
-    if (fullscreen.matches || document.fullscreenElement || !document.fullscreenEnabled) return
-    if (navigator.userActivation?.isActive === false) return
+  async function lockLandscape() {
     try {
-      // Keep the course selector and recovery controls in the same view as the canvas.
-      await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      await window.screen.orientation?.lock?.('landscape')
     } catch {
-      // The browser may deny fullscreen. The race can continue in the current viewport.
+      // A portrait viewport already has a rotated playfield, including on Safari.
     }
   }
 
-  install.onclick = async () => {
-    if (!help.hidden) return closeHelp()
+  async function requestFullscreen() {
+    if (!fullscreen.matches && !document.fullscreenElement && document.fullscreenEnabled &&
+        navigator.userActivation?.isActive !== false) {
+      try {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      } catch {
+        // Keep the course picker, controls and race usable in a browser tab.
+      }
+    }
+    await lockLandscape()
+  }
+
+  async function installApp() {
     if (prompt) {
       const request = prompt
       prompt = null
@@ -61,15 +66,16 @@ window.tourApp = (() => {
       }
     }
     if (apple) {
-      help.textContent = 'Safari에서 공유 → 홈 화면에 추가 → 웹 앱으로 열기 → 추가를 선택하세요.'
+      help.textContent = 'Safari에서 공유 → 홈 화면에 추가를 누르세요. 웹 앱으로 열기가 보이면 켠 뒤 추가를 누르세요.'
     } else if (/Android/.test(navigator.userAgent)) {
       help.textContent = 'Chrome 메뉴(⋮)에서 홈 화면에 추가 → 설치를 선택하세요.'
     } else {
-      help.textContent = 'Chrome이나 Edge 주소창의 설치 아이콘을 누르세요. 휴대폰에서는 브라우저 메뉴에서 홈 화면에 추가할 수 있어요.'
+      help.textContent = 'Chrome이나 Edge 주소창의 설치 아이콘을 누르세요. 바탕 화면 바로 가기 옵션이 보이면 선택하세요.'
     }
-    help.hidden = false
-    install.setAttribute('aria-expanded', 'true')
+    guide.showModal()
   }
+  installHome.onclick = install.onclick = installApp
+  document.getElementById('install-close').onclick = () => guide.close()
 
   const scope = new URL('./', location.href).href
 
@@ -168,5 +174,5 @@ window.tourApp = (() => {
     }
   }
 
-  return { ready, savedCourses, closeHelp, requestFullscreen, setupUpdates }
+  return { ready, savedCourses, lockLandscape, requestFullscreen, setupUpdates }
 })()

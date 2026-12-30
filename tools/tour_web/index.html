@@ -25,6 +25,12 @@
           <path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/>
         </svg>코스 목록
       </button>
+      <button id="install-home" aria-haspopup="dialog" aria-controls="install-guide" hidden>
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+          <path id="install-arrow" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+            stroke-linejoin="round" d="M10 2v10m-4-4 4 4 4-4M3 12v4q0 2 2 2h10q2 0 2-2v-4"/>
+        </svg>앱 설치
+      </button>
       <button id="settings" aria-label="설정" title="설정" aria-haspopup="dialog" aria-controls="settings-panel">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
           <path d="m10 2-.6 2.5-2 .9L5 4.2 2.3 9l2.2 1.7v2.6L2.3 15 5 19.8l2.4-1.2 2 .9L10 22h4l.6-2.5 2-.9 2.4 1.2 2.7-4.8-2.2-1.7v-2.6L21.7 9 19 4.2l-2.4 1.2-2-.9L14 2Z"/>
@@ -32,6 +38,17 @@
         </svg>
       </button>
     </nav>
+    <dialog id="install-guide" aria-labelledby="install-label" aria-describedby="install-help">
+      <header>
+        <h2 id="install-label">드래곤 레이스 설치</h2>
+        <button id="install-close" aria-label="설치 안내 닫기" title="닫기">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" d="m3 3 14 14M17 3 3 17"/>
+          </svg>
+        </button>
+      </header>
+      <p id="install-help"></p>
+    </dialog>
     <dialog id="settings-panel" aria-labelledby="settings-label">
       <header>
         <h2 id="settings-label">설정</h2>
@@ -55,10 +72,9 @@
     <dialog id="picker" aria-labelledby="courses-label">
       <header>
         <h2 id="courses-label">자유 비행</h2>
-        <button id="install" aria-controls="install-help" aria-expanded="false" hidden>
+        <button id="install" aria-haspopup="dialog" aria-controls="install-guide" hidden>
           <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-            <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-              d="M10 2v10m-4-4 4 4 4-4M3 12v4q0 2 2 2h10q2 0 2-2v-4"/>
+            <use href="#install-arrow"/>
           </svg>앱 설치
         </button>
         <button id="close" aria-label="코스 목록 닫기" title="닫기">
@@ -67,7 +83,6 @@
           </svg>
         </button>
       </header>
-      <p id="install-help" role="status" hidden></p>
       <p id="offline" role="status" hidden>오프라인 · 저장한 코스를 선택하세요.</p>
       <div id="courses"></div>
     </dialog>
@@ -90,7 +105,7 @@
     </main>
     <script type="application/json" id="manifest">__TOUR_MANIFEST__</script>
     <script>__TOUR_APP__</script>
-    <script src="godot.js"></script>
+    <script defer src="godot.js"></script>
     <script>__TOUR_BOOT__</script>
   </body>
 </html>

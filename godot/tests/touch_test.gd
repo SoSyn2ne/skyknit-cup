@@ -41,6 +41,42 @@ func tap(k:Key) -> void:
 	finger(2,p,true)
 	finger(2,p,false)
 
+func rotated_controls() -> void:
+	# A clockwise canvas is reported in physical screen axes by the Web export.
+	var button:=point(KEY_ENTER)
+	var p:Vector2=button/touch.area
+	var e:=InputEventScreenTouch.new()
+	e.position=touch.screen(Vector2(1.-p.y,p.x)*touch.area)
+	e.pressed=true
+	touch.read(e,game,true)
+	expect(touch.pressed==KEY_ENTER,"portrait browser maps the start button")
+	e.pressed=false
+	expect(touch.read(e,game,true)==KEY_ENTER,"portrait browser releases the same button")
+
+func rotated_flight() -> void:
+	var origin:Vector2=touch.center
+	var stick:=InputEventScreenTouch.new()
+	stick.index=3
+	stick.pressed=true
+	stick.position=touch.screen(Vector2(1.-origin.y/touch.area.y,origin.x/touch.area.x)*touch.area)
+	touch.read(stick,game,true)
+	var drag:=InputEventScreenDrag.new()
+	drag.index=stick.index
+	drag.position=stick.position+Vector2(0,touch.REACH*touch.area.y/touch.area.x)*touch.unit
+	touch.read(drag,game,true)
+	var boost:=InputEventScreenTouch.new()
+	boost.index=4
+	boost.pressed=true
+	var gas:Vector2=point(KEY_SPACE)/touch.area
+	boost.position=touch.screen(Vector2(1.-gas.y,gas.x)*touch.area)
+	touch.read(boost,game,true)
+	expect(touch.boost and touch.stick.is_equal_approx(Vector2.RIGHT),"rotated steering and boost together")
+	stick.pressed=false
+	boost.pressed=false
+	touch.read(stick,game,true)
+	touch.read(boost,game,true)
+	expect(not touch.boost and touch.stick.is_zero_approx(),"rotated touches released")
+
 func measure(screen_size:Vector2,rect:Rect2,portrait:=false) -> void:
 	touch.fit(game,screen_size*2.5,screen_size,rect)
 	expect(touch.portrait==portrait and (touch.boxes.is_empty()==portrait),"orientation "+str(screen_size))
@@ -63,6 +99,7 @@ func fly(index:int) -> void:
 	expect(id==r.route.id and r.touring and r.laps==1,"course order "+id)
 	tap(KEY_ENTER)
 	layouts()
+	if index==0:rotated_flight()
 	var throttle:=point(KEY_SPACE)
 	var origin:Vector2=touch.center
 	finger(7,origin,true)
@@ -99,6 +136,8 @@ func run() -> void:
 	expect(not game.race.save_enabled,"private files only")
 	measure(Vector2(390,844),Rect2(0,47,390,763),true)
 	measure(Vector2(320,568),Rect2(0,0,320,568),true)
+	measure(Vector2(844,390),Rect2(0,0,844,390))
+	rotated_controls()
 	layouts()
 	var start:=point(KEY_ENTER)
 	finger(1,start,true)

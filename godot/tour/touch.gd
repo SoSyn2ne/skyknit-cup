@@ -150,10 +150,15 @@ func _drag_pedal(id:int,p:Vector2) -> void:
 			_brake_id= -1
 		_sync_pedals()
 
-func read(e:InputEvent,game) -> Key:
+func read(e:InputEvent,game,clockwise:=false) -> Key:
 	if portrait:return KEY_NONE
 	var id:int=e.index
 	var p:Vector2=(e.position-origin)/unit
+	# Web normalizes touches to the transformed canvas bounds. Undo the
+	# quarter turn in unit coordinates before testing buttons or dragging.
+	if clockwise:
+		var uv:=p/area
+		p=Vector2(uv.y,1.-uv.x)*area
 	if e is InputEventScreenDrag:
 		if id==_stick_id:steer(p)
 		elif id==_boost_id or id==_brake_id:_drag_pedal(id,p)

@@ -20,6 +20,7 @@ const browse = document.getElementById('browse')
 const picker = document.getElementById('picker')
 const courses = document.getElementById('courses')
 const offline = document.getElementById('offline')
+const phone = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches
 let engine
 let transition = 0
 
@@ -103,6 +104,7 @@ function hide() {
 // game starts. The engine mounts each later course exactly once, after the
 // complete file has arrived. Do not put course downloads in the save store.
 window.DragonTour = {
+  rotated: false,
   waiting: false,
   cancelled: false,
   choice: '',
@@ -132,7 +134,6 @@ window.DragonTour = {
     }
     document.getElementById('close').onclick = () => picker.close()
     picker.onclose = () => {
-      window.tourApp.closeHelp()
       canvas.focus({ preventScroll: true })
     }
     window.addEventListener('online', markCourses)
@@ -192,6 +193,8 @@ window.DragonTour = {
 }
 
 async function startGame() {
+  // Lay out the loading screen immediately, even on a cold engine download.
+  await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }))
   if (!window.Engine) throw Error('Engine unavailable')
   if (Engine.getMissingFeatures({ threads: false }).length || !window.DecompressionStream) {
     failure('이 게임에는 WebGL 2와 최신 브라우저가 필요해요. 하드웨어 가속을 확인해 주세요.')
@@ -215,7 +218,7 @@ async function startGame() {
     update(received.core + received.map + received.wasm, total)
   }
   engine = new Engine({
-    canvas, executable: 'godot', canvasResizePolicy: 2, focusCanvas: true,
+    canvas, executable: 'godot', canvasResizePolicy: phone ? 0 : 2, focusCanvas: true,
     fileSizes: { 'godot.wasm': wasm }, onProgress: count('wasm'),
     onExit: () => failure('비행을 마쳤습니다.'),
   })
@@ -230,8 +233,38 @@ async function startGame() {
   preparing('비행 준비 중')
   await afterPaint()
   const args = ['--main-pack', '/core.pck', '--', '--course', first]
-  if (navigator.maxTouchPoints && matchMedia('(pointer: coarse)').matches) args.push('--phone')
+  if (phone) args.push('--phone')
   await engine.start({ args })
+}
+
+// The engine's full-window resize policy always uses the physical axes.
+// Give it the same landscape dimensions as the page, even before the first tap.
+function fitPhone() {
+  const { innerWidth, innerHeight, devicePixelRatio } = window
+  if (!innerWidth || !innerHeight) return
+  const rotated = innerWidth < innerHeight
+  const width = Math.max(innerWidth, innerHeight)
+  // Keep room for both hands on near-square foldable screens.
+  const height = Math.min(innerWidth, innerHeight, Math.floor(width * .75))
+  const scale = Math.max(devicePixelRatio, 448 / width, 268 / height)
+  window.DragonTour.rotated = rotated
+  document.body.classList.toggle('rotated', rotated)
+  document.body.style.width = width + 'px'
+  document.body.style.height = height + 'px'
+  const w = Math.round(width * scale)
+  const h = Math.round(height * scale)
+  // Match the 340-row limit in touch.gd even on low-DPI, short viewports.
+  document.body.style.setProperty('--touch-unit', height / Math.min(h, 340) + 'px')
+  if (canvas.width !== w) canvas.width = w
+  if (canvas.height !== h) canvas.height = h
+}
+
+if (phone) {
+  document.body.classList.add('phone')
+  fitPhone()
+  window.addEventListener('resize', fitPhone)
+  window.addEventListener('pageshow', fitPhone)
+  window.tourApp.lockLandscape()
 }
 
 canvas.addEventListener('webglcontextlost', () => failure('그래픽 연결이 끊겼어요. 게임을 다시 열어 주세요.'))
