@@ -12,6 +12,10 @@ PC에서는 **Enter**로 출발하고 **T**로 월드 투어, **C**로 수호수
 
 ## Windows 월드 투어
 
+[Windows x64 최신 ZIP 다운로드](https://github.com/SoSyn2ne/skyknit-cup/releases/latest/download/DragonRace-WorldTour-Windows-x64.zip) · [업데이트와 기록 안내](tools/windows/README-ko.md)
+
+처음 한 번 ZIP을 새 폴더에 모두 풀고 맨 위의 **DragonRace.exe**를 실행하세요. 다음부터는 새 버전이 있으면 **업데이트 후 시작**을 선택할 수 있습니다. 같은 Windows 계정의 기존 기록과 고스트가 유지됩니다. 브라우저 기록은 별도로 저장됩니다.
+
 [Godot 4.8 프로젝트](godot/project.godot)에서 수호수 네 종과 독립 코스 열두 곳, 별 36개, 개인 고스트와 엔딩을 플레이할 수 있습니다. Godot 프로젝트 관리자에서 `godot/project.godot`을 가져온 뒤 첫 리소스 변환이 끝나면 F5로 실행합니다.
 
 커브 방향으로 선회하면서 **Shift**를 누르고 흰 눈금이 금색에 들어올 때 놓으면 공중 드리프트로 가속합니다. 패드는 **LT / L2**를 사용합니다. [조작과 설치 안내](godot/README.md) · [12코스 확장 기록](docs/WORLD_TOUR_TWELVE.md) · [기존 Windows 검증 기록](docs/WINDOWS_WORLD_TOUR_PROGRESS.md)

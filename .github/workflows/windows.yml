@@ -1,0 +1,129 @@
+name: Windows release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'godot/**'
+      - 'tools/windows/**'
+      - 'tools/tour_web/GODOT-*.txt'
+      - 'tools/tour_web/icon-192.png'
+      - 'tools/world_tour_build.ps1'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+env:
+  ZIP_NAME: DragonRace-WorldTour-Windows-x64.zip
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.package.outputs.tag }}
+      digest: ${{ steps.package.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test updater and compile launcher
+        shell: pwsh
+        run: |
+          ./tools/windows/test.ps1
+          ./tools/windows/build.ps1 -Output "$env:RUNNER_TEMP/DragonRace.exe"
+      - name: Prepare pinned Godot 4.8 editor and Windows template
+        shell: pwsh
+        run: |
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
+          $editor = 'Godot_v4.8-stable_win64.zip'
+          $templates = 'Godot_v4.8-stable_export_templates.tpz'
+          $pins = @{
+              $editor = '77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a'
+              $templates = '1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307'
+          }
+          foreach ($name in $pins.Keys) {
+              $path = "$env:RUNNER_TEMP/$name"
+              curl.exe --fail --location --retry 3 --silent --show-error "$base/$name" -o $path
+              if ($LASTEXITCODE -or (Get-FileHash $path -Algorithm SHA512).Hash -ne $pins[$name]) {
+                  throw "Invalid Godot archive: $name"
+              }
+          }
+          $root = "$env:GITHUB_WORKSPACE/artifacts/godot48"
+          [IO.Compression.ZipFile]::ExtractToDirectory("$env:RUNNER_TEMP/$editor", $root)
+          [IO.Directory]::CreateDirectory("$root/templates") | Out-Null
+          $zip = [IO.Compression.ZipFile]::OpenRead("$env:RUNNER_TEMP/$templates")
+          try {
+              $name = 'templates/windows_release_x86_64.exe'
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry($name), "$root/$name")
+          } finally { $zip.Dispose() }
+          Copy-Item tools/tour_web/GODOT-*.txt "$root/templates/"
+      - name: Export headlessly and verify all ZIP entries
+        id: package
+        shell: pwsh
+        run: |
+          ./tools/world_tour_build.ps1 -Step Import,Check,Export
+          $game = "$env:GITHUB_WORKSPACE/artifacts/grand-prix/world-tour/Windows"
+          $tag = "windows-$env:GITHUB_RUN_NUMBER-$($env:GITHUB_SHA.Substring(0,7))"
+          $zip = "$env:RUNNER_TEMP/$env:ZIP_NAME"
+          ./tools/windows/package.ps1 -Launcher "$env:RUNNER_TEMP/DragonRace.exe" -Engine "$game/DragonRace.exe" -Pack "$game/DragonRace.pck" -Tag $tag -Output $zip
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "digest=sha256:$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: ${{ runner.temp }}/${{ env.ZIP_NAME }}
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 2
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+      - name: Publish only after GitHub verifies the same asset digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" == "windows-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:7}" ]]
+          [[ "sha256:$(sha256sum "$ZIP_NAME" | cut -d' ' -f1)" == "$DIGEST" ]]
+          api="repos/$GH_REPO/releases"
+          releases=$(gh api "$api?per_page=100" --paginate --slurp | jq 'add // []')
+          latest=$(jq '[.[] | select(.draft == false and .prerelease == false)
+            | .tag_name | capture("^windows-(?<n>[0-9]+)-[a-f0-9]{7}$").n | tonumber] | max // 0' <<<"$releases")
+          if (( latest >= GITHUB_RUN_NUMBER )); then
+            echo 'An equal or newer Windows release is already public.'
+            exit 0
+          fi
+          # Resume only our own unpublished draft after a failed upload.
+          id=$(jq -r --arg tag "$TAG" --arg sha "$GITHUB_SHA" '.[] |
+            select(.draft and .tag_name == $tag and .target_commitish == $sha) | .id' <<<"$releases")
+          if [[ -z "$id" ]]; then
+            id=$(gh api "$api" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -F draft=true \
+              -f name="드래곤 레이스 · $TAG" -f body='처음 한 번 ZIP을 새 폴더에 풀고 맨 위의 DragonRace.exe를 실행하세요. 이후에는 실행기가 업데이트를 확인합니다. 같은 Windows 계정의 기존 기록은 유지됩니다.' --jq .id)
+          fi
+          gh api "$api/$id" | jq -e --arg tag "$TAG" --arg sha "$GITHUB_SHA" '
+            .draft and .tag_name == $tag and .target_commitish == $sha'
+          gh release upload "$TAG" "$ZIP_NAME" --clobber
+          gh api "$api/$id" | jq -e --arg name "$ZIP_NAME" --arg hash "$DIGEST" '
+            .draft and (.assets | length == 1) and .assets[0].name == $name
+            and .assets[0].state == "uploaded" and .assets[0].digest == $hash'
+          gh api -X PATCH "$api/$id" -F draft=false -f make_latest=true --jq .html_url
