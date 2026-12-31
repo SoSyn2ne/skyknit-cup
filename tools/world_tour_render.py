@@ -16,13 +16,16 @@ import sys
 import time
 import uuid
 
+if __package__:
+    from .world_tour_mobile_source import COURSES, GUARDIANS
+else:
+    from world_tour_mobile_source import COURSES, GUARDIANS
+
 REPO = Path(__file__).resolve().parents[1]
 TOUR = REPO / "artifacts/grand-prix/world-tour"
 EDITOR = REPO / "artifacts/godot48/Godot_v4.8-stable_win64.exe"
 SCRIPT = REPO / "tools/tour_take.gd"
 ACTIONS = ("shots", "series", "menu", "movie", "benchmark", "profile", "character", "probe", "capture", "postcard", "board")
-COURSES = ("eldorado", "lava", "frost", "fjord", "forest", "falls", "dunes", "meadow", "lantern", "whale")
-GUARDIANS = ("sunrise-dragon", "ember-phoenix", "storm-white-tiger")
 
 
 def parse_args(argv):
@@ -120,6 +123,9 @@ def build_command(args):
         argv += ["--phone"]
     if args.scenario:
         argv += ["--scenario", args.scenario]
+    if args.action == "board":
+        # The desktop work area may clamp the window below the requested image size.
+        argv += ["--board-size", args.size]
     return Command(argv, project, out, log)
 
 

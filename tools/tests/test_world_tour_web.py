@@ -146,6 +146,16 @@ void fragment() {
             self.assertNotEqual(self.read_version(out), version)
             self.assertNotEqual(worker, (out / "sw.js").read_text(encoding="utf-8"))
 
+    def test_new_course_assets_stay_out_of_core_except_postcards_and_flight_audio(self):
+        self.assertIn("coral", web.COURSES)
+        self.assertIn("clockwork", web.COURSES)
+        for key in web.COURSES[10:]:
+            with self.subTest(course=key):
+                self.assertEqual(web.owner(f"art/{key}/landmark.glb.import"), key)
+                self.assertEqual(web.owner(f"art/score/{key}.ogg.import"), key)
+                self.assertEqual(web.owner(f"art/journey/{key}.jpg.import"), "core")
+                self.assertEqual(web.owner(f"art/flight/{key}.ogg.import"), "core")
+
     def test_web_shader_preserves_data_and_applies_transfer_once(self):
         source = "shader_type spatial;\nvoid fragment(){ALBEDO=COLOR.rgb; EMISSION=vec3(4.); ROUGHNESS=.8;}"
         result = web.web_shader(source)

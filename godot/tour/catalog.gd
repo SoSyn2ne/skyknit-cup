@@ -73,6 +73,22 @@ const BOOK := {
 		"thermals":[Vector4(1960,2050,2190,2290)],
 		"wind":[Vector4(2148,16,12,9),Vector4(2356,24,0,10),Vector4(2655,11,-17,9)],
 	},
+	"coral": {
+		"title":"산호 용궁", "world":"res://regions/coral/world.gd", "music":"res://art/score/coral.ogg",
+		"path":preload("res://regions/coral/path.gd"), "radius":28., "horizon":3620., "pitch":.215, "water":true,
+		"challenge":"용궁 표식 3개 잇기 · 낮게 두 번, 높게 한 번", "goal":"chain", "target":82.,
+		"channel":true, "approach":109., "runout":14.,
+		"thermals":[Vector4(1540,1620,1780,1840)],
+		"wind":[Vector4(255,13,-12,8),Vector4(392,-12,-19,8),Vector4(539,0,17,9)],
+	},
+	"clockwork": {
+		"title":"노을 시계도시", "world":"res://regions/clockwork/world.gd", "music":"res://art/score/clockwork.ogg",
+		"path":preload("res://regions/clockwork/path.gd"), "radius":30., "horizon":3780., "pitch":.288,
+		"challenge":"7초 안에 시계 표식 3개 잇기", "goal":"chime", "window":7., "target":82.,
+		"channel":true, "approach":108., "runout":12.,
+		"thermals":[Vector4(1760,1850,2000,2100)],
+		"wind":[Vector4(166,-12,-5,8),Vector4(316,12,8,9),Vector4(555,-12,-7,9)],
+	},
 }
 
 static func ids() -> Array:

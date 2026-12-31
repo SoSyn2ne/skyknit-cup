@@ -11,8 +11,9 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 REPO = Path(__file__).resolve().parents[1]
 KIT = "DragonRace-iOS-Source"
 STAMP = b"Dragon Race / portable Godot 4.8 iOS source"
-REGIONS = ("frost", "fjord", "forest", "falls", "dunes", "meadow", "lantern", "whale")
+REGIONS = ("frost", "fjord", "forest", "falls", "dunes", "meadow", "lantern", "whale", "coral", "clockwork")
 COURSES = ("eldorado", "lava", *REGIONS)
+GUARDIANS = ("sunrise-dragon", "ember-phoenix", "storm-white-tiger", "azure-dragon")
 LICENSES = ("GODOT-LICENSE.txt", "GODOT-COPYRIGHT.txt")
 TERRAIN = {"art/"+key+".bin" for key in (
     "cinder/currents", "cinder/relief", "dunes/erg", "dunes/sands", "falls/canyon", "falls/rim",

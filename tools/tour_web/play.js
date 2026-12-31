@@ -61,14 +61,70 @@ function failure(message, again = () => location.reload(), cancel) {
   retry.focus({ preventScroll: true })
 }
 
-async function markCourses() {
-  offline.hidden = navigator.onLine
-  const saved = await window.tourApp.savedCourses(packs, engineHash)
-  for (const button of courses.children) {
-    const stored = saved.includes(button.value)
-    button.toggleAttribute('data-saved', stored)
-    button.disabled = !navigator.onLine && !stored && button.value !== window.DragonTour.current
+const lobby = menu.querySelector('.lobby')
+const ghost = document.getElementById('ghost')
+const challenge = document.getElementById('challenge')
+const mounted = new Set()
+let names
+let state
+
+function displayLobby() {
+  const name = names[state.id]
+  const mode = state.tour ? '월드 투어' : '자유 비행 · ' + state.laps + '랩'
+  document.getElementById('current-title').textContent = name
+  document.getElementById('current-mode').textContent = mode + (state.best ? '　최고 ' + state.best : '')
+  browse.setAttribute('aria-label', '코스 선택, ' + name + ', ' + mode)
+  document.getElementById('star-total').textContent = '★ ' + state.total + ' / ' + state.stars.length * 3
+  document.getElementById('ending').hidden = !state.replay
+  document.getElementById('save-error').hidden = state.saved
+  challenge.hidden = !state.tour
+  if (state.tour) {
+    const stars = state.stars[Object.keys(names).indexOf(state.id)]
+    challenge.replaceChildren(...['완주', state.objective, state.target + ' 이내'].map((goal, i) => {
+      const item = document.createElement('span')
+      const earned = Boolean(stars & (1 << i))
+      item.classList.toggle('earned', earned)
+      item.textContent = (earned ? '★ ' : '☆ ') + goal
+      item.setAttribute('aria-label', goal + (earned ? ' 달성' : ' 미달성'))
+      return item
+    }))
   }
+  lobby.querySelectorAll('kbd').forEach((key, i) => { key.textContent = state.keys[i] })
+}
+
+function showChoices() {
+  const { tour, laps } = window.DragonTour
+  const options = { free: !tour, tour, 'one-lap': laps === 1, 'three-laps': laps === 3 }
+  for (const [id, enabled] of Object.entries(options)) {
+    document.getElementById(id).setAttribute('aria-pressed', String(enabled))
+  }
+  document.getElementById('laps').hidden = tour
+  const progress = document.getElementById('tour-progress')
+  progress.hidden = !tour
+  progress.textContent = (state.opened + 1) + ' / ' + courses.children.length + ' 열림'
+  offline.hidden = navigator.onLine
+  for (const [i, button] of Array.from(courses.children).entries()) {
+    const id = button.value
+    const locked = tour && i > state.opened
+    const saved = button.hasAttribute('data-saved')
+    const missing = !navigator.onLine && !saved && !mounted.has(id)
+    const stars = tour ? [1, 2, 4].filter(bit => state.stars[i] & bit).length : 0
+    const label = locked ? '앞 코스 완주 후 열림' : missing ? '연결 필요' : stars ? '★ ' + stars : ''
+    button.disabled = locked || missing
+    button.toggleAttribute('data-locked', locked)
+    button.lastElementChild.textContent = locked ? '' : label
+    button.title = [names[id], label, saved ? '오프라인 저장됨' : ''].filter(Boolean).join(', ')
+    button.setAttribute('aria-label', button.title)
+    if (id === state.id && !locked) button.setAttribute('aria-current', 'true')
+    else button.removeAttribute('aria-current')
+  }
+}
+
+async function markCourses() {
+  if (!picker.open) return
+  const saved = await window.tourApp.savedCourses(packs, engineHash)
+  for (const button of courses.children) button.toggleAttribute('data-saved', saved.includes(button.value))
+  if (picker.open) showChoices()
 }
 
 async function download(id, notify) {
@@ -108,11 +164,14 @@ window.DragonTour = {
   waiting: false,
   cancelled: false,
   choice: '',
+  intent: '',
+  get dialogOpen() { return picker.open || settings.open },
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   requestFullscreen: window.tourApp.requestFullscreen,
   setup(json) {
     window.tourApp.setupUpdates(settings, version)
-    for (const [id, name] of Object.entries(JSON.parse(json))) {
+    names = JSON.parse(json)
+    for (const [id, name] of Object.entries(names)) {
       const button = document.createElement('button')
       button.value = id
       button.dataset.number = String(courses.children.length + 1).padStart(2, '0')
@@ -120,31 +179,53 @@ window.DragonTour = {
       const photo = document.createElement('img')
       photo.alt = ''
       photo.src = id + '.jpg'
-      button.append(photo)
+      button.append(photo, document.createElement('span'))
       button.onclick = () => {
         picker.close()
         this.choice = id
+        this.intent = 'pick'
       }
       courses.append(button)
     }
     browse.onclick = () => {
-      markCourses()
-      picker.showModal()
-      courses.querySelector('[aria-current]')?.focus({ preventScroll: true })
-    }
-    document.getElementById('close').onclick = () => picker.close()
-    picker.onclose = () => {
+      this.tour = state.tour
+      this.laps = state.laps
+      showChoices()
+      // close() restores the previous focus before the asynchronous close event.
       canvas.focus({ preventScroll: true })
+      picker.showModal()
+      markCourses()
+      const current = courses.querySelector('[aria-current]:enabled') || courses.querySelector('button:enabled')
+      current?.focus({ preventScroll: true })
     }
+    for (const id of ['free', 'tour', 'one-lap', 'three-laps']) {
+      document.getElementById(id).onclick = () => {
+        if (id === 'tour' || id === 'free') this.tour = id === 'tour'
+        else this.laps = id === 'one-lap' ? 1 : 3
+        showChoices()
+      }
+    }
+    for (const id of ['guardian', 'launch', 'ending']) {
+      document.getElementById(id).onclick = () => {
+        canvas.focus({ preventScroll: true })
+        this.intent = id
+      }
+    }
+    ghost.onchange = () => { this.intent = 'ghost' }
+    document.getElementById('close').onclick = () => picker.close()
     window.addEventListener('online', markCourses)
     window.addEventListener('offline', markCourses)
   },
-  offer(mode) {
+  offer(mode, json) {
+    state = JSON.parse(json)
+    ghost.checked = state.ghost
     menu.dataset.mode = mode
     menu.hidden = !mode
-    browse.hidden = mode !== 'courses'
+    lobby.hidden = mode !== 'courses'
+    if (!lobby.hidden) displayLobby()
     if (menu.hidden && settings.open) settings.close()
-    if (browse.hidden && picker.open) picker.close()
+    if (lobby.hidden && picker.open) picker.close()
+    if (menu.hidden) this.intent = ''
   },
   request(id, title) {
     if (id === first) return
@@ -171,12 +252,9 @@ window.DragonTour = {
     start()
   },
   entered(id) {
+    mounted.add(id)
     this.current = id
     canvas.dataset.course = id
-    for (const entry of courses.children) {
-      if (entry.value === id) entry.setAttribute('aria-current', 'true')
-      else entry.removeAttribute('aria-current')
-    }
     const link = new URL(location.href)
     if (id === 'lava') link.searchParams.delete('course')
     else link.searchParams.set('course', id)
@@ -254,8 +332,6 @@ function fitPhone() {
   document.body.style.height = height + 'px'
   const w = Math.round(width * scale)
   const h = Math.round(height * scale)
-  // Match the 340-row limit in touch.gd even on low-DPI, short viewports.
-  document.body.style.setProperty('--touch-unit', height / Math.min(h, 340) + 'px')
   if (canvas.width !== w) canvas.width = w
   if (canvas.height !== h) canvas.height = h
 }

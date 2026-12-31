@@ -13,6 +13,7 @@ var in_zone := false
 var failed := false
 var passed := 0
 var lift_metres := 0.
+var deadline := -1.
 
 func reset(route) -> void:
 	chain = 0
@@ -24,6 +25,7 @@ func reset(route) -> void:
 	failed = false
 	passed = 0
 	lift_metres = 0.
+	deadline = -1.
 	centers.clear()
 	normals.clear()
 	for i in route.spec.wind.size():
@@ -31,7 +33,7 @@ func reset(route) -> void:
 		normals.append(route.mark_frame(i) * Vector3.FORWARD)
 
 func interrupt() -> void:
-	if in_zone: failed = true
+	if in_zone or (deadline >= 0. and not paid): failed = true
 	chain = 0
 	exit_at = -1.
 
@@ -128,6 +130,7 @@ func advance(r, previous:Vector3, thermal:=0.) -> void:
 			in_zone = false
 	if spec.goal == "soar" and not skill: climb(r,previous,thermal)
 	if paid: return
+	if deadline >= 0. and r.elapsed > deadline+.000001: failed = true
 	for i in centers.size():
 		var m: Vector4 = spec.wind[i]
 		if absf(r.distance-m.x)>65.: continue
@@ -138,13 +141,16 @@ func advance(r, previous:Vector3, thermal:=0.) -> void:
 			if spec.goal == "orbits" and (passed & 6) == 6: skill = true
 		if hit and (chain==i or i==0):
 			chain = i+1
+			if spec.goal=="chime" and i==0 and deadline<0.:
+				deadline=r.elapsed+spec.window
 		else:
 			chain = 0
+			if spec.goal=="chime":failed=true
 		if chain==3:
 			paid = true
 			replenished=minf(.45,1.-r.charge)
 			r.charge+=replenished
-			if spec.goal == "chain": skill = true
+			if spec.goal == "chain" or (spec.goal=="chime" and not failed): skill = true
 			return
 
 func mask(r) -> int:

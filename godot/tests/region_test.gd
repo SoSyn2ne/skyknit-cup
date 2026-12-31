@@ -98,7 +98,7 @@ func run() -> void:
 	game.music.stream = null
 	game.queue_free()
 	await create_timer(.48).timeout
-	if not failed: print("PASS ",id," six full gameplay runs")
+	if not failed: print("PASS ",id," ",rows.size()," full gameplay runs")
 	quit(1 if failed else 0)
 
 func trial(mode:String, expert:bool, avatar:=0) -> void:

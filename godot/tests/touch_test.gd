@@ -224,33 +224,38 @@ func run() -> void:
 	tap(KEY_BACKSPACE)
 	expect(not game.race.running and game.race.route.id=="lava","leave run")
 	tap(KEY_T)
-	for i in 10:
+	var count:int=game.Profile.IDS.size()
+	for i in count:
 		layouts()
 		tap(KEY_C)
 		tap(KEY_RIGHT)
 		tap(KEY_ENTER)
 		await fly(i)
 		if failures>0:break
-		if i==9:
-			expect(game.victory.visible,"ending")
+		if i==count-1:
+			expect(game.victory.visible and game.victory.photos.size()==count,"ending")
 			layouts()
 			tap(KEY_ENTER)
 			tap(KEY_J)
 			expect(game.victory.visible,"replay ending")
 			tap(KEY_ENTER)
+		else:expect(not game.victory.visible,"no early ending")
 		layouts()
 		if game.new_gear:
 			tap(KEY_C)
 			tap({1:KEY_1,2:KEY_2,4:KEY_3}[game.new_gear])
 			tap(KEY_ENTER)
 		expect(game.profile.gear==game.profile.unlocked_gear(),"rewards "+str(i))
-		if i<9:tap(KEY_ENTER)
+		if i<count-1:tap(KEY_ENTER)
 	if not failures:
 		tap(KEY_ESCAPE)
 		layouts()
 		tap(KEY_T)
 		tap(KEY_LEFT)
-		expect(not game.touring and game.profile.total()==30 and game.profile.gear==7,"leave tour without loss")
+		expect(not game.touring and game.profile.total()==count*3 and game.profile.gear==7,"leave tour without loss")
+	game.music.stop()
+	game.music.stream=null
 	game.free()
-	if failures==0:print("PASS simulated two-finger flight, safe area, interruptions, 30 stars and 3 rewards")
+	await create_timer(.37).timeout
+	if failures==0:print("PASS simulated two-finger flight, safe area, interruptions, ",count*3," stars and 3 rewards")
 	quit(int(failures>0))

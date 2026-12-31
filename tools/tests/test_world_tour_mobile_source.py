@@ -90,6 +90,14 @@ class MobileSourceTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Missing required inputs"):
                     kit.project(self.repo)
 
+    def test_extended_tour_requires_each_course_payload(self):
+        self.assertEqual(kit.COURSES[9:], ("whale", "coral", "clockwork"))
+        for course in kit.COURSES[10:]:
+            with self.subTest(course=course):
+                needed = {f"regions/{course}/world.gd", f"regions/{course}/path.gd",
+                          f"art/journey/{course}.jpg", f"art/score/{course}.ogg", f"art/flight/{course}.ogg"}
+                self.assertFalse(needed - kit.REQUIRED)
+
     def test_signing_information_never_enters_archive(self):
         for cfg in (PRESETS.replace(b'team_id=""',b'team_id="LOCAL"'),
                     PRESETS+b'keystore/release_password="not-empty"\n',

@@ -136,9 +136,11 @@ func back_phone() -> void:
 		get_tree().quit()
 
 
-func select_course(id: String, as_tour := touring) -> void:
+func select_course(id: String, as_tour := touring, requested_laps:=0) -> void:
 	if (race and race.running) or not Catalog.BOOK.has(id): return
 	if web and not await web.open(id): return
+	# Commit the picker's choices only after any required pack is mounted.
+	if not as_tour and requested_laps in [1,3]:free_laps=requested_laps
 	# Course previews and shader warm-up move the camera discontinuously.
 	if phone: get_tree().physics_interpolation = false
 	touring = as_tour
@@ -194,6 +196,7 @@ func budget_lights() -> void:
 				if node is Camera3D:node.far=minf(node.far,640.)
 
 func prepare_run() -> void:
+	airflow.reset_boost()
 	fold = 0.
 	touch.clear()
 	if victory.visible: close_victory()
@@ -243,8 +246,8 @@ func settle() -> void:
 	if race.save_enabled: profile_saved = profile.save_profile()
 	if race.route.id==Profile.IDS[-1] or (new_gear & 4):show_victory()
 
-func show_victory() -> void:
-	if race.running or not victory.begin(profile,hud.reduced_motion):return
+func show_victory(replay := false) -> void:
+	if race.running or not victory.begin(profile,hud.reduced_motion,replay):return
 	body.hide()
 	stream.hide()
 	ghost.hide()
@@ -294,8 +297,9 @@ func pad_changed(id:int,connected:bool) -> void:
 	hud.queue_redraw()
 
 func _input(event:InputEvent) -> void:
-	if qa or not race or (web and web.busy):return
+	if qa or not race or (web and web.blocks_input()):return
 	if phone and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		if web and web.menu=="courses":return
 		if pad.active:
 			if race.drift.side: race.drift.cancel()
 			pad.release()
@@ -313,7 +317,7 @@ func _input(event:InputEvent) -> void:
 	if key!=KEY_NONE:command(key)
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if qa or not race or (web and web.busy) or not event.is_pressed() or event.is_echo(): return
+	if qa or not race or (web and web.blocks_input()) or not event.is_pressed() or event.is_echo(): return
 	if pad.active and race.drift.side: race.drift.cancel()
 	pad.release()
 	command(event.keycode)
@@ -330,7 +334,7 @@ func command(key:Key) -> void:
 		return
 	match key:
 		KEY_J:
-			show_victory()
+			show_victory(true)
 		KEY_C:
 			if not race.running:
 				dressing = true
@@ -348,6 +352,7 @@ func command(key:Key) -> void:
 			toggle_tour()
 		KEY_G:
 			profile.ghost_enabled = not profile.ghost_enabled
+			if web:web.needs_refresh=true
 			if not profile.ghost_enabled: ghost.hide()
 			if race.save_enabled: profile_saved = profile.save_profile()
 			if race.running: hud.flash("고스트 끔" if not profile.ghost_enabled else ("고스트 켬" if pace.available() else "첫 최고 기록부터 고스트 저장"))
@@ -458,6 +463,10 @@ func advance(dt: float, stick: Vector2, boost: bool, brake := false) -> void:
 	if race.braking: air = 0.
 	rush = lerpf(rush,air,1.-exp(-dt*8.)) if flying else 0.
 	motion_scale = move_toward(motion_scale,0. if hud.reduced_motion else 1.,dt*3.5)
+	if flying and not hud.reduced_motion:
+		airflow.boost_feedback(dt, race.boosting and not race.braking, rush)
+	else:
+		airflow.reset_boost()
 	fx.tick(race,dt,rush)
 	var ahead := race.route.point(race.distance+39.)-race.route.point(race.distance-6.)
 	if race.route.id == "lava":
@@ -500,6 +509,10 @@ func update_view() -> void:
 		pitch += .062*smoothstep(230.,321.,race.distance)*(1.-smoothstep(553.,670.,race.distance))
 	elif race.route.spec.has("pitch"):
 		pitch += float(race.route.spec.pitch)*pose
+		if race.route.id=="clockwork" and not hud.reduced_motion:
+			# Follow the crown out of the starting pose, then settle on the arch.
+			var approach_clock:=minf(race.distance,(race.route.length-race.distance)*1.45)
+			pitch += (1.-pose)*.215*(1.-smoothstep(8.,144.,approach_clock))
 	elif race.route.id == "eldorado" and (race.distance < 620. or race.distance > race.route.length-100.):
 		var palace := atan2(world.CROWN.y-24.,-world.CROWN.z-approach+22.)-.435
 		var blend := smoothstep(410.,570.,race.distance)*smoothstep(0.,100.,race.route.length-race.distance)
@@ -507,7 +520,9 @@ func update_view() -> void:
 	var view := Basis.from_euler(Vector3(pitch,yaw,0))
 	var skim := (1.-pose)*(1.-smoothstep(15.,44.,race.pos.y))
 	var pull := rush*motion_scale
-	var offset := view*Vector3(0,5.15-1.05*skim-.34*pull,21.6+skim*1.45+pull*2.45)
+	var height := 5.15 - 1.05*skim - .34*pull - .68*airflow.thrust
+	var follow := 21.6 + skim*1.45 + pull*2.45 + 1.85*airflow.impulse
+	var offset := view*Vector3(0,height,follow)
 	camera.position = race.pos + offset
 	camera.basis = view
 	body.position = race.pos + view*Vector3(3.55,2.25,8.45)*pose + Vector3.UP * (.16*sin(phase-.65))
@@ -556,7 +571,10 @@ func draw_trail(i: int) -> void:
 		flow = maxf(flow,kick)
 		tint = tint.lerp(Color(2.35,1.47,.32) if race.drift.result=="perfect" else Color(.55,1.66,1.47),kick)
 	var feather := maxf(kick,smoothstep(.1,.29,race.drift.held)*motion_scale)
-	var radius := (.049+.072*flow+.045*kick)*(1.+feather*2.2)
+	var thrust := airflow.thrust if not race.drift.ready() and kick < .01 else 0.
+	tint = tint.lerp(Color(2.35,1.48,.47),thrust*.9)
+	feather = maxf(feather,.23*thrust+.14*airflow.impulse)
+	var radius := (.049+.072*flow+.045*kick+.029*thrust)*(1.+feather*2.2)
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for j in trail.size():
 		var fade := 1.-smoothstep(0.,14.+flow*11.,j)

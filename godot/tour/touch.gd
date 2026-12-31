@@ -70,7 +70,7 @@ func refresh(game) -> void:
 	elif r.touring:page=7
 	else:page=8
 	# Completing the tour also exposes the album on the result and home pages.
-	if page>=6 and game.victory.complete(game.profile):page+=10
+	if page>=6 and game.victory.can_replay(game.profile):page+=10
 	if page==_page:return
 	_page=page
 	clear()

@@ -32,7 +32,7 @@ func inst(id:String, p:Vector3, yaw:=0., amount:=1., stretch:=Vector3.ONE) -> vo
 	var rot := Basis(Vector3.UP,deg_to_rad(yaw))
 	props[id].append(Transform3D(rot.scaled_local(stretch*amount),p))
 
-func flush(shadowless:=[], cell:=0.) -> void:
+func flush(shadowless:=[], cell:=0., tile_after:=38) -> void:
 	if handheld and cell==0.:cell=312.
 	for id: String in props:
 		var scene := asset(id).instantiate() as Node3D
@@ -47,7 +47,7 @@ func flush(shadowless:=[], cell:=0.) -> void:
 			var tiles := {}
 			for frame:Transform3D in props[id]:
 				var key:=Vector2i.ZERO
-				if cell>0. and props[id].size()>38:
+				if cell>0. and props[id].size()>tile_after:
 					key=Vector2i(floori(frame.origin.x/cell),floori(frame.origin.z/cell))
 				if not tiles.has(key):tiles[key]=[]
 				tiles[key].append(frame)

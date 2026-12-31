@@ -8,6 +8,8 @@ var paint := preload("res://tour/web_paint.gd").new()
 var mounted := {}
 var busy := false
 var menu := ""
+var needs_refresh:=true
+var pad_type:=""
 
 func _ready() -> void:
 	get_tree().node_added.connect(paint.added)
@@ -41,11 +43,14 @@ func light_course(id: String, world: Node3D) -> void:
 		"meadow": world.sun.light_energy *= .34
 		"falls": world.sun.light_energy *= .39
 		"fjord": world.sun.light_energy *= .77
+		"coral": world.sun.light_energy *= .52
+		"clockwork": world.sun.light_energy *= .58
 		"lantern":
 			world.env.ambient_light_energy *= 1.23
 			world.env.adjustment_contrast = .96
 
 func entered(id: String) -> void:
+	needs_refresh=true
 	if not busy:
 		if shell.current != id: shell.entered(id)
 		return
@@ -102,6 +107,26 @@ func entered(id: String) -> void:
 	busy = false
 	shell.entered(id)
 
+func blocks_input() -> bool:
+	return busy or (not menu.is_empty() and shell.dialogOpen)
+
+func offer(game) -> void:
+	var r=game.race
+	var state:={"ghost":game.profile.ghost_enabled}
+	if menu=="courses":
+		var results:=[]
+		for id in Catalog.ids():results.append(game.profile.stars(id))
+		state.merge({
+			"id":r.route.id, "tour":game.touring, "laps":game.free_laps,
+			"best":game.Hud.stamp(r.best) if r.best>0. else "",
+			"objective":r.route.spec.challenge, "target":game.Hud.stamp(r.route.spec.target),
+			"opened":game.profile.opened(), "stars":results, "total":game.profile.total(),
+			"replay":game.victory.can_replay(game.profile), "saved":game.saved,
+			"keys":[game.pad.cap("C"),game.pad.cap("J"),game.pad.cap("ENTER")],
+		})
+	shell.offer(menu,JSON.stringify(state))
+	needs_refresh=false
+
 func _process(_dt: float) -> void:
 	var game := get_parent()
 	var mode := ""
@@ -109,12 +134,28 @@ func _process(_dt: float) -> void:
 		if game.race.paused:
 			mode = "paused"
 		elif not game.race.running:
-			mode = "settings" if game.touring or (game.phone and game.touch.portrait) else "courses"
-	if mode != menu:
+			mode = "settings" if game.phone and game.touch.portrait else "courses"
+	if mode=="courses" and pad_type!=game.pad.cap("ENTER"):
+		pad_type=game.pad.cap("ENTER")
+		needs_refresh=true
+	if mode != menu or needs_refresh:
 		menu = mode
-		shell.offer(menu)
-	if menu == "courses":
-		var choice: String = shell.choice
-		if not choice.is_empty():
-			shell.choice = ""
-			game.select_course(choice)
+		offer(game)
+	if menu.is_empty():return
+	var action:String=shell.intent
+	if action.is_empty():return
+	shell.intent=""
+	if action=="ghost":
+		game.command(KEY_G)
+		return
+	if menu!="courses":return
+	match action:
+		"launch":game.command(KEY_ENTER)
+		"guardian":game.command(KEY_C)
+		"ending":game.command(KEY_J)
+		"pick":
+			var choice:String=shell.choice
+			var tour:bool=shell.tour
+			var idx:=Catalog.ids().find(choice)
+			if idx<0 or (tour and idx>game.profile.opened()):return
+			game.select_course(choice,tour,1 if shell.laps==1 else 3)

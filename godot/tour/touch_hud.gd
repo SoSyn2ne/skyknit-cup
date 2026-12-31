@@ -107,6 +107,7 @@ func goals() -> void:
 		write(p+Vector2(13.,4.),requirements[i],11.6,GOLD if won else PAPER,span-36.)
 
 func select() -> void:
+	if host.web and not race.paused and not race.finished:return
 	band(true,219.)
 	band(false,442.)
 	var tour:bool=race.touring
@@ -147,16 +148,15 @@ func select() -> void:
 		tile(KEY_R,"재도전")
 		tile(KEY_ENTER,"다음 지역" if host.can_advance() else "다시 출발",true)
 	else:
-		tile(KEY_T,"자유 비행으로" if tour else "월드 투어로",false,not tour)
+		tile(KEY_T,"자유 비행" if tour else "월드 투어")
 		tile(KEY_G,"고스트 "+("켬" if host.profile.ghost_enabled else "끔"))
-		var id:=Course.Route.Catalog.ids().find(race.route.id)+1
-		write(detail,"%s    ·    %02d / %02d    ·    %.2f km"%[mode,id,Course.Route.Catalog.ids().size(),race.route.length*race.laps*.001],12.,GOLD,w*.455)
-		write(title,race.route.title,27.,PAPER,w*.46)
-		write(Vector2(x,h-63.),record,11.5)
+		var info:=mode+("     "+record if race.best>0. else "")
+		write(detail+Vector2(0,14),info,13.,GOLD,w*.48)
+		write(title+Vector2(0,13),race.route.title,27.,PAPER,w*.49)
 		tile(KEY_LEFT,"")
 		tile(KEY_RIGHT,"")
 		if tour:write(Vector2(120.,h-26.),"%d개 지역 열림"%(host.profile.opened()+1),13.)
-		else:tile(KEY_TAB,"1랩으로" if race.laps==3 else "3랩으로")
+		else:tile(KEY_TAB,"랩 전환")
 		tile(KEY_ENTER,"출발",true)
 	if not host.saved:write(Vector2(w*.5,74.),"저장 공간과 권한을 확인하세요",13.,GOLD,w-60.,true)
 

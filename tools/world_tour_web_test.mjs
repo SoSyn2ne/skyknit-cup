@@ -9,7 +9,7 @@ import { chromium } from 'playwright'
 const url = new URL(process.argv[2] || 'http://127.0.0.1:8080/play/')
 const out = path.resolve(process.env.TOUR_TEST_OUT || path.join('artifacts/godot-web',
   url.protocol === 'https:' ? 'published' : 'local'))
-const names = ['eldorado', 'lava', 'frost', 'fjord', 'forest', 'falls', 'dunes', 'meadow', 'lantern', 'whale']
+const names = ['eldorado', 'lava', 'frost', 'fjord', 'forest', 'falls', 'dunes', 'meadow', 'lantern', 'whale', 'coral', 'clockwork']
 const errors = []
 const report = {}
 fs.mkdirSync(out, { recursive: true })
@@ -28,8 +28,11 @@ async function open(size, touch = false, serviceWorkers = 'allow') {
 }
 
 function observe(page) {
+  page.addInitScript(() => {
+    window.addEventListener('unhandledrejection', event => console.error('Unhandled rejection', event.reason))
+  })
   page.on('console', msg => {
-    if (msg.type() === 'error') errors.push(msg.text().slice(0, 280))
+    if (msg.type() === 'error' || /SCRIPT ERROR|Shader compilation failed/.test(msg.text())) errors.push(msg.text().slice(0, 280))
   })
   page.on('pageerror', err => errors.push(err.message))
   page.on('crash', () => errors.push('Browser tab crashed'))
@@ -148,7 +151,7 @@ async function desktop() {
     report.recovered = true
   }
   await page.locator('#browse').click()
-  assert.equal(await page.locator('#courses button').count(), 10)
+  assert.deepEqual(await page.locator('#courses button').evaluateAll(list => list.map(b => b.value)), names)
   await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())))
   await shot(page, 'courses')
   await page.keyboard.press('Escape')
@@ -163,7 +166,7 @@ async function desktop() {
     await shot(page, 'm' + index + '-' + id)
     console.log(id, JSON.stringify(report[id]))
   }
-  assert.equal(downloads.length, 12, 'Already mounted courses must not be downloaded again')
+  assert.equal(downloads.length, names.length + 2, 'Already mounted courses must not be downloaded again')
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.waitForTimeout(450)
   report.wide = await motion(page)
@@ -196,11 +199,41 @@ async function mobile() {
   await page.locator('#browse').tap()
   await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())))
   await shot(page, 'touch-list')
+  assert.equal(await page.locator('#courses button:enabled').count(), names.length)
+  assert(await page.locator('#picker').evaluate(el => el.scrollHeight <= el.clientHeight + 1))
+  await page.locator('#tour').tap({ timeout: 5000 })
+  assert.deepEqual(await page.locator('#courses button:enabled').evaluateAll(list => list.map(b => b.value)), ['eldorado'])
+  await page.locator('#courses button[value=eldorado]').tap()
+  await ready(page, 'eldorado')
+  assert.match(await page.locator('#browse').textContent(), /월드 투어/)
+  assert.equal(await page.locator('#challenge span').count(), 3)
+  assert.match(await page.locator('#challenge').textContent(), /완주.*지름길.*01:26.00/)
+  await page.locator('#browse').tap()
+  await page.locator('#free').tap()
+  await page.locator('#one-lap').tap()
+  await page.locator('#courses button[value=forest]').tap()
+  await ready(page, 'forest')
+  assert.match(await page.locator('#browse').textContent(), /1랩/)
+  assert(!await page.locator('#challenge').isVisible())
+  await page.locator('#browse').tap()
+  await page.locator('#three-laps').tap()
   await page.locator('#close').tap()
-  for (const [x, y] of [[165,34], [91,351], [770,357], [179,355], [779,353]]) {
+  assert.match(await page.locator('#browse').textContent(), /1랩/, 'Cancel must not change laps')
+  await page.locator('#settings').tap()
+  const ghost = page.locator('#ghost')
+  const previous = await ghost.isChecked()
+  await page.locator('label[for=ghost]').tap()
+  await page.locator('#settings-close').tap()
+  await page.locator('#guardian').tap()
+  await page.locator('#tour-menu').waitFor({state:'hidden'})
+  for (const [x, y] of [[91,351], [770,357]]) {
     await page.touchscreen.tap(x, y)
     await page.waitForTimeout(300)
   }
+  await page.locator('#settings').tap()
+  assert.equal(await ghost.isChecked(), !previous)
+  await page.locator('#settings-close').tap()
+  await page.locator('#launch').tap()
   await page.waitForTimeout(3800)
   assert(!await page.locator('#browse').isVisible())
   assert(await page.evaluate(() => document.fullscreenElement === document.documentElement))
@@ -377,8 +410,14 @@ async function pwa() {
   assert.equal(await offline.locator('#courses button:enabled').count(), 1)
   await shot(offline, 'pwa-offline')
   await offline.locator('#close').tap()
-  // A tour switch to an uncached course stays recoverable.
-  await offline.touchscreen.tap(60, 30)
+  // An uncached first tour course is disabled in the list. Keyboard shortcuts
+  // still take the download path, whose failure must remain recoverable.
+  await offline.locator('#browse').tap()
+  await offline.locator('#tour').tap()
+  assert.equal(await offline.locator('#courses button:enabled').count(), 0)
+  await offline.locator('#close').tap()
+  assert(await offline.locator('#game:focus').count(), 'closing the picker returns the first key to the game')
+  await offline.keyboard.press('t')
   await offline.locator('#back').tap()
   await ready(offline, 'forest')
   await context.setOffline(false)
@@ -387,6 +426,8 @@ async function pwa() {
   await ready(offline, 'lava')
   await offline.locator('#browse').tap()
   await offline.locator('[value=lava][data-saved]').waitFor()
+  assert.match(await offline.locator('[value=lava]').getAttribute('aria-label'), /오프라인 저장됨/)
+  assert.match(await offline.locator('[value=lava]').evaluate(el => window.getComputedStyle(el, '::before').content), /✓/)
   assert.deepEqual(await stored(offline), ['core', 'forest', 'godot.wasm.bin', 'lava'])
   await context.setOffline(true)
   await offline.locator('[value=forest]').tap()
@@ -453,7 +494,8 @@ async function lap() {
 }
 
 try {
-  if (process.argv.includes('--portrait')) await portrait()
+  if (process.argv.includes('--mobile')) await mobile()
+  else if (process.argv.includes('--portrait')) await portrait()
   else if (process.argv.includes('--pwa')) await pwa()
   else if (process.argv.includes('--lap')) await lap()
   else {

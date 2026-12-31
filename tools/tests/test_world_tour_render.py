@@ -61,9 +61,14 @@ class RenderTest(unittest.TestCase):
                     self.assertEqual(argv[argv.index("--audio-driver") + 1], "Dummy")
                     self.assertEqual(argv[argv.index("--") + 1:], [
                         str(cmd.output), action, "--course", "whale",
-                        "--guardian", "ember-phoenix", "--scenario", "end"])
+                        "--guardian", "ember-phoenix", "--scenario", "end"] +
+                        (["--board-size", "1280x720"] if action == "board" else []))
                     self.assertEqual(cmd.output, render.TOUR / "renders" / "whales")
                     self.assertEqual(cmd.log.name, action + ".log")
+
+    def test_contact_sheet_keeps_requested_resolution_when_windows_limits_the_surface(self):
+        args = self.plan("board", "cast", "--size", "4096x1492", "--scenario", "cast").argv
+        self.assertEqual(args[args.index("--board-size") + 1], "4096x1492")
 
     def test_packed_game_arguments(self):
         for mode in ("benchmark", "capture"):

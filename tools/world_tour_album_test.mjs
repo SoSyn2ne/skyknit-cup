@@ -33,7 +33,8 @@ async function check(){
     })
     await page.goto(url,{waitUntil:'load'})
     const clips=page.locator('#courses button')
-    assert.equal(await clips.count(),10)
+    const courses=JSON.parse(fs.readFileSync(path.join(root,'tests/course-data.json'),'utf8').replace(/^\uFEFF/,''))
+    assert.equal(await clips.count(),courses.length)
     const pictures=async()=>page.evaluate(async()=>{
       await Promise.all([...document.images].filter(i=>i.getAttribute("src")).map(i=>i.decode()))
     })
@@ -59,7 +60,7 @@ async function check(){
     for(const [w,h] of [[1440,900],[1280,720],[844,390],[390,844],[320,568]]){
       await checkSize(w,h,'flight')
     }
-    for(let i=0;i<10;i++){
+    for(const [i,course] of courses.entries()){
       await clips.nth(i).click()
       await page.locator('[data-view=clip]').click()
       assert.ok(await page.locator('[aria-current=true]').count()===1)
@@ -78,6 +79,8 @@ async function check(){
         return [v.videoWidth,v.videoHeight,v.duration,v.src]
       })
       assert.ok(facts[0]>=1280&&facts[1]>=720&&facts[2]>60,JSON.stringify(facts))
+      assert.equal(path.basename(fileURLToPath(facts[3])),course.id+'.mp4')
+      assert.equal(await page.locator('#name').textContent(),course.name)
       assert.equal(await page.locator('[data-view=concept]').isVisible(),i>=2)
       for(const kind of (i>=2?['shot','concept','chart']:['shot','chart'])){
         await page.locator('[data-view='+kind+']').click()
@@ -97,7 +100,8 @@ async function check(){
       assert.ok(!await page.locator('#gallery').isVisible())
     }
     assert.deepEqual(alerts,[])
-    result('PASS 10 videos, 10 actual photographs, 8 concepts, 10 charts, comparison sheets, local links, 5 sizes and clean console')
+    const n=courses.length
+    result(`PASS ${n} videos, ${n} actual photographs, ${n-2} concepts, ${n} charts, comparison sheets, local links, 5 sizes and clean console`)
   }finally{
     await browser.close()
   }

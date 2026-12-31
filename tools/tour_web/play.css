@@ -57,7 +57,9 @@ button {
   min-height: 46px; padding: 0 1.4em; margin-right: .5em;
   font: inherit; font-weight: 700; border: none; border-radius: 5px;
   color: #121421; background: var(--gold); cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+button:enabled:active { filter: brightness(.82); }
 button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 #back { color: var(--paper); background: #292d39; }
 @container (max-height: 480px) { section { width: min(100%, 365px); } h1 { font-size: 30px; } }
@@ -70,37 +72,90 @@ button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 @keyframes turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .preparing .row::after { animation: none; } }
 #tour-menu {
-  position: fixed; display: flex; gap: 8px; left: 48%;
-  top: max(calc(env(safe-area-inset-top) + 6px), calc(6.25cqh - 22px));
+  --edge: clamp(14px, 3.9cqw, 72px);
+  --row: clamp(10px, 4.2cqh, 56px);
+  --top: max(env(safe-area-inset-top), var(--row));
+  --bottom: max(env(safe-area-inset-bottom), var(--row));
+  --left: max(env(safe-area-inset-left), var(--edge));
+  --right: max(env(safe-area-inset-right), var(--edge));
+  position: fixed; inset: 0; pointer-events: none; display: flex;
+  align-items: flex-start; gap: 8px; padding: var(--top) var(--right) var(--bottom) var(--left);
 }
+#tour-menu[data-mode="courses"] {
+  background: linear-gradient(180deg, #061322aa, transparent 24%, transparent 62%, #061322ea);
+}
+#tour-menu:not([data-mode="courses"]) { justify-content: flex-end; }
+#tour-menu:not([data-mode="courses"]) #install-home { display: none; }
+.lobby { display: contents; }
 #tour-menu button, header button {
-  display: flex; align-items: center; justify-content: center; gap: .55em;
-  min-height: 44px; margin: 0; padding: 0 .8em; font-size: clamp(14px, 1.15cqw, 18px);
-  color: var(--paper); background: #0a2227c9; touch-action: manipulation;
-}
-#tour-menu svg { color: var(--gold); }
-#tour-menu[data-mode="paused"] {
-  left: auto; right: max(calc(env(safe-area-inset-right) + 10px), 2.5cqw);
-  top: max(calc(env(safe-area-inset-top) + 6px), calc(6.25cqh - 22px));
+  display: flex; align-items: center; justify-content: center; gap: .55em; pointer-events: auto;
+  min-height: 44px; margin: 0; padding: 0 .95em; font-size: clamp(14px, 1.15cqw, 18px);
+  color: var(--paper); background: #081c28bd; touch-action: manipulation; border-radius: 8px;
 }
 #tour-menu button:hover, header button:hover { background: #244247; }
+#star-total {
+  display: grid; align-items: center; margin-left: auto; min-height: 44px; padding-right: .55em;
+  font-size: clamp(15px, 1.4cqw, 22px); font-weight: 700; color: var(--gold);
+  text-shadow: 0 2px 4px #020c17; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+kbd {
+  font: inherit; font-size: .8em;
+  padding: .14em .48em; border: 1px solid #fff6; border-radius: 4px;
+}
+.phone kbd, .phone #key-guide { display: none; }
+#tour-menu #launch {
+  position: absolute; bottom: var(--bottom); right: var(--right);
+  min-width: clamp(120px, 16.5cqw, 212px); min-height: clamp(50px, 8cqh, 72px);
+  font-size: clamp(18px, 2cqw, 26px); background: var(--gold); color: #081c28;
+}
+#tour-menu #launch:is(:hover, :focus-visible) { background: var(--paper); }
+#launch kbd { border-color: #081c2888; font-size: .63em; }
+.selection {
+  position: absolute; left: var(--left); bottom: var(--bottom);
+  max-width: min(65cqw, calc(100cqw - 176px));
+  text-shadow: 0 2px 5px #04131e;
+}
+#tour-menu #browse {
+  display: grid; justify-items: start; gap: .24em; padding: .2em 0; text-align: left;
+  background: transparent; text-shadow: inherit; justify-content: start;
+}
+#current-mode {
+  color: var(--gold); font-size: clamp(13px, 1.3cqw, 19px); font-variant-numeric: tabular-nums;
+}
+.course-name {
+  display: flex; align-items: center; gap: .24em; line-height: 1.15;
+  font-size: clamp(26px, 4cqw, 62px); font-weight: 800; letter-spacing: -.045em;
+}
+.course-name svg { width: .75em; height: .75em; }
+@media (hover: hover) { #browse:hover .course-name { color: var(--gold); } }
+#challenge, #save-error { display: block; font-size: clamp(12px, 1.3cqw, 18px); margin-top: .42em; font-weight: 600; }
+#challenge { display: flex; flex-wrap: wrap; gap: .35em 1em; font-variant-numeric: tabular-nums; }
+#challenge .earned { color: var(--gold); }
+#save-error { position: absolute; left: var(--left); top: calc(var(--top) + 44px); color: var(--gold); }
+#install, #tour-menu #install-home { color: var(--gold); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 dialog {
-  width: min(1120px, 94cqw); max-width: 94cqw; max-height: 94cqh; padding: 14px clamp(14px, 2cqw, 28px) 24px;
-  background: #091c23f5; border: 0; color: var(--paper); border-radius: 10px; overscroll-behavior: contain;
+  width: min(1150px, 94cqw); max-width: 94cqw; max-height: 94cqh;
+  padding: 14px clamp(14px, 2cqw, 26px) 22px;
+  background: #091c23fa; border: 0; color: var(--paper); border-radius: 12px; overscroll-behavior: contain;
 }
 dialog::backdrop { background: #040d19bf; }
-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-#install, #tour-menu #install-home { color: var(--gold); background: #173740; }
-#courses-label { margin-right: auto; }
-#tour-menu[data-mode="paused"] #install-home { display: none; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 #install-guide { width: min(390px, 94cqw); }
 #install-guide p { margin: 0; line-height: 1.65; color: var(--paper); }
 #install-close { margin-left: auto; }
-.phone #tour-menu #install-home {
-  /* Leave eight logical units beside the 121-unit start button area. */
-  position: fixed; right: calc(129 * var(--touch-unit)); bottom: calc(8 * var(--touch-unit));
-  min-height: max(44px, 46 * var(--touch-unit)); font-size: max(14px, 3.85cqh);
+#settings-panel label {
+  min-height: 44px; display: flex; justify-content: space-between; align-items: center;
+  margin: 0 0 14px; cursor: pointer;
 }
+#ghost {
+  appearance: none; width: 46px; height: 26px; border-radius: 20px; margin: 0; cursor: pointer;
+  padding: 4px; background: #48606c;
+}
+#ghost::before { content: ""; display: block; width: 18px; height: 18px; background: white; border-radius: 50%; }
+#ghost:checked { background: var(--gold); }
+#ghost:checked::before { background: #122731; transform: translateX(20px); }
+#key-guide { color: var(--muted); font-size: 14px; margin: 16px 0 0; line-height: 1.7; }
 #settings-close { margin-left: auto; }
 #offline {
   margin: 0 0 12px; font-size: clamp(14px, 1.3cqw, 17px); line-height: 1.5; color: var(--gold);
@@ -133,65 +188,70 @@ h2 { margin: 0; font-size: clamp(20px, 2cqw, 28px); letter-spacing: -.04em; }
   #settings-panel header { margin-bottom: 4px; }
   #version-status { margin-block: 6px; }
 }
-#courses { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1cqw, 16px); }
+#picker header::after { content: ""; flex: 1; }
+#install, #install-how, #close { order: 1; }
+.switch {
+  display: flex; align-items: center; background: #06141b; border-radius: 8px;
+}
+.switch button { min-width: 44px; background: transparent; color: var(--muted); }
+.switch button[aria-pressed="true"] { color: #122731; background: var(--gold); }
+#laps button[aria-pressed="true"] { color: var(--gold); background: #293c42; }
+#tour-progress { color: var(--muted); font-size: 13px; }
+#picker #install-how { font-size: 14px; color: var(--muted); }
+#courses {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: min(18.5cqh, 12.4cqw, 156px); gap: clamp(9px, 1.1cqw, 16px);
+}
 #courses button {
   isolation: isolate; position: relative; display: flex; align-items: flex-end; overflow: hidden;
-  margin: 0; padding: .75em; aspect-ratio: 1.48; background: #163039; color: var(--paper);
-  font-size: clamp(13px, 1.4cqw, 18px); line-height: 1.3; text-align: left;
+  margin: 0; padding: .68em; background: #163039; color: var(--paper); border-radius: 7px;
+  font-size: clamp(13px, 1.4cqw, 18px); line-height: 1.3; text-align: left; letter-spacing: -.03em;
+  text-shadow: 0 1px 3px #000; touch-action: manipulation;
 }
-#courses button::before {
-  content: attr(data-number); position: absolute; top: .7em; left: .8em; font-size: .8em;
-  font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000;
+#courses button::before, #courses button span {
+  position: absolute; top: .64em; font-size: max(11px, .8em); font-variant-numeric: tabular-nums;
 }
-#courses button[data-saved]::before {
-  content: attr(data-number) " · 저장됨"; color: var(--gold); background: #06181cdc;
-  top: .45em; left: .45em; padding: .15em .4em; border-radius: 3px; font-size: max(11px, .8em);
+#courses button::before { left: .78em; content: attr(data-number); }
+#courses button[data-saved]::before { content: attr(data-number) " ✓"; }
+#courses button span { right: .78em; color: var(--gold); }
+#courses button:disabled { opacity: .56; cursor: default; }
+#courses button[data-locked] span {
+  top: .9em; background: var(--paper); width: 11px; height: 9px; border-radius: 2px;
 }
-#courses button:disabled { opacity: .45; cursor: default; }
+#courses button[data-locked] span::before {
+  content: ""; position: absolute; left: 1.5px; top: -5px; border: 2px solid var(--paper);
+  width: 4px; height: 5px; border-radius: 8px 8px 0 0;
+}
+#courses button:focus-visible, #courses button:enabled:hover { outline: 2px solid white; outline-offset: 1px; }
 #courses button[aria-current] { outline: 2px solid var(--gold); outline-offset: 1px; color: var(--gold); }
-#courses button:focus-visible, #courses button:enabled:hover { outline: 2px solid white; outline-offset: 2px; }
-#courses img, #courses button::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
-#courses button::after { content: ""; background: linear-gradient(0deg, #041219f7, transparent 65%, #04121988); }
+#courses img, #courses button::after {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1;
+}
+#courses button::after { content: ""; background: linear-gradient(0deg, #041219f2, transparent 62%, #04121985); }
 @container (max-height: 490px) {
-  dialog { padding-top: 6px; padding-bottom: 14px; }
-  header { margin-bottom: 6px; }
-  #courses button { aspect-ratio: 1.68; padding: 6px; }
-  #tour-menu { top: max(calc(env(safe-area-inset-top) + 6px), 1.7cqh); }
+  dialog { padding-top: 7px; padding-bottom: 13px; }
+  header { margin-bottom: 8px; gap: 8px; }
+  #settings-panel label { margin-bottom: 6px; }
+  #offline { margin: 0 0 7px; font-size: 12px; }
+  #courses { gap: 8px; grid-auto-rows: clamp(46px, 20cqh, 100px); }
+  #courses button { padding: .5em; }
+}
+@container (min-width: 736px) and (min-aspect-ratio: 19/10) {
+  #courses { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: min(29cqh, 12cqw, 135px); }
 }
 @container (max-width: 690px) {
-  #tour-menu #browse { padding: 0 .5em; }
-  #courses { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #picker { padding-inline: 10px; }
+  #picker header { gap: 5px; }
+  #picker header button { font-size: 13px; padding: 0 .58em; }
+  #picker #close { flex-shrink: 0; width: 44px; }
+  #courses button { font-size: 12px; }
+  .selection { max-width: 64cqw; }
 }
-@container (min-width: 448px) and (max-width: 690px) and (orientation: landscape) {
-  #courses { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
-  #courses button { aspect-ratio: 1.27; font-size: clamp(12px, 2.1cqw, 13px); padding: 5px; letter-spacing: -.025em; }
-}
-@container (min-height: 530px) {
-  .phone #tour-menu button { min-height: 9.5cqh; font-size: clamp(14px, 2.5cqh, 22px); }
-  .phone #tour-menu #settings { width: 9.5cqh; }
-  .phone #browse svg { width: 1.1em; height: 1.1em; }
-}
-@container (max-width: 530px) {
-  .phone #tour-menu #install-home { position: static; min-height: 44px; font-size: 14px; }
-  #tour-menu #browse { font-size: 12px; padding: 0 .3em; }
-  #browse svg { display: none; }
-  #courses button { aspect-ratio: 1.06; }
-}
-@container (max-width: 447px) {
-  #courses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-/* Keep the desktop ending shortcut available after the last course. */
-@container (max-width: 1230px) {
-  body:not(.phone) #tour-menu:not([data-mode="paused"]) {
-    left: auto; right: 2.5cqw; top: max(48px, 10cqh);
-  }
-}
-/* In narrow landscape the touch controls and unlocked album fill the top row. */
-@container (max-aspect-ratio: 19/10) or (max-width: 690px) {
-  .phone #tour-menu {
-    left: auto; right: max(env(safe-area-inset-right), 2.5cqw);
-    top: calc(env(safe-area-inset-top) + max(57px, 17cqh));
-  }
+@container (max-width: 510px) {
+  #courses { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max(46px, 14.8cqh); }
+  #picker header { flex-wrap: wrap; }
+  #tour-menu button { padding: 0 .65em; }
+  #tour-menu #settings { padding: 0; }
 }
 @container (max-width: 360px) {
   header { gap: 5px; }

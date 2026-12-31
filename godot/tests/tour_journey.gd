@@ -1,6 +1,6 @@
 extends SceneTree
 # Execute two jobs with the same new run name to close the process at the
-# halfway point and reload from disk. A separate flight covers all ten in one.
+# halfway point and reload from disk. A separate flight covers the whole tour.
 const Game := preload("res://main.tscn")
 const Profile := preload("res://tour/profile.gd")
 const Pace := preload("res://tour/pace.gd")
@@ -33,15 +33,17 @@ func run() -> void:
 		quit(1)
 		return
 	run_dir=args[0].path_join("journey-"+tag)
-	var count := 5 if stage in ["first","midpoint"] else 10
-	var completed := 5 if stage in ["resume","midpoint"] else (10 if stage=="verify" else 0)
+	var courses := Book.ids().size()
+	var midpoint := floori(courses*.5)
+	var count := midpoint if stage in ["first","midpoint"] else courses
+	var completed := midpoint if stage in ["resume","midpoint"] else (courses if stage=="verify" else 0)
 	if not completed:
 		expect(not DirAccess.dir_exists_absolute(run_dir),"use fresh profile directory")
 		if not failed:expect(DirAccess.make_dir_recursive_absolute(run_dir)==OK,"create profile")
 	if failed:
 		quit(1)
 		return
-	expect(Book.ids().slice(0,count)==Profile.IDS.slice(0,count),"ordered catalog")
+	expect(Book.ids()==Profile.IDS,"ordered catalog")
 	game=Game.instantiate()
 	game.initial_course="eldorado"
 	game.profile=Profile.new(run_dir.path_join("profile.cfg"))
@@ -53,12 +55,12 @@ func run() -> void:
 	expect(not game.race.save_enabled,"private saves only")
 	game.race.save_enabled=true
 	key(KEY_T)
-	expect(game.profile.total()==3*completed and game.profile.opened()==mini(completed,9),"resume stars")
-	expect(game.race.touring and game.race.route.id==Profile.IDS[mini(completed,Book.ids().size()-1)],"next location")
+	expect(game.profile.total()==3*completed and game.profile.opened()==mini(completed,courses-1),"resume stars")
+	expect(game.race.touring and game.race.route.id==Profile.IDS[mini(completed,courses-1)],"next location")
 	expect(game.body.gear==game.profile.unlocked_gear(),"worn cosmetics")
 	key(KEY_J)
 	if stage=="verify":
-		expect(game.victory.visible and game.victory.photos.size()==10,"replay full album after reopening")
+		expect(game.victory.visible and game.victory.photos.size()==courses,"replay full album after reopening")
 		for photo in game.victory.photos:
 			expect(photo.get_size()==Vector2(480,270),"postcard image")
 		key(KEY_ESCAPE)
@@ -86,9 +88,9 @@ func run() -> void:
 			key(KEY_ENTER)
 			await race(i)
 			if failed:break
-			if i==9:
+			if i==courses-1:
 				expect(game.victory.visible and game.victory.cast.size()==3,"all three in finale")
-				expect(game.victory.photos.size()==10,"ten regions in finale")
+				expect(game.victory.photos.size()==courses,"every region in finale")
 				expect(game.victory.cast[1].id==game.profile.guardian,"selected guardian in centre")
 				var result_time:float=game.race.elapsed
 				for step in 140:game.advance(1./60.,Vector2.ZERO,false)
@@ -96,6 +98,7 @@ func run() -> void:
 				expect(not game.victory.visible and game.race.finished and game.race.elapsed==result_time,"pass to results")
 			else:
 				expect(not game.victory.visible,"no early finale")
+				expect(not game.victory.can_replay(game.profile),"no early replay")
 			if game.new_gear:
 				var flag:int=game.new_gear
 				key(KEY_C)

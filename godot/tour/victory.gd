@@ -5,10 +5,12 @@ extends Node3D
 const Guardian = preload("res://tour/guardian.gd")
 const Profile = preload("res://tour/profile.gd")
 const DURATION := 9.6
+const CARDS_PER_SECOND := 1.34
 const IMAGES := "res://art/journey/%s.jpg"
 var cast:Array[Node3D]=[]
 var photos:Array[Texture2D]=[]
 var seconds:=0.
+var course_count:=0
 
 func _init() -> void:
 	hide()
@@ -18,9 +20,23 @@ static func complete(profile) -> bool:
 		if not (profile.stars(id)&Profile.FINISH):return false
 	return true
 
-func begin(profile,quiet:bool) -> bool:
-	if not complete(profile):return false
+static func can_replay(profile) -> bool:
+	return profile.legacy_ending or complete(profile)
+
+func duration() -> float:
+	return DURATION + maxi(0,course_count-Profile.ORIGINAL_COUNT)/CARDS_PER_SECOND
+
+func collected(profile) -> int:
+	var score:=0
+	for i in course_count:
+		score+=Profile.star_count(profile.stars(Profile.IDS[i]))
+	return score
+
+func begin(profile,quiet:bool,replay:=false) -> bool:
+	var finished:=complete(profile)
+	if not finished and not (replay and profile.legacy_ending):return false
 	close()
+	course_count=Profile.IDS.size() if finished else Profile.ORIGINAL_COUNT
 	var lead:=Profile.GUARDIANS.find(profile.guardian)
 	for i in 3:
 		var rider:=Guardian.new()
@@ -29,7 +45,7 @@ func begin(profile,quiet:bool) -> bool:
 		if not rider.equip(Profile.GUARDIANS[posmod(lead+i-1,Profile.GUARDIANS.size())],profile.gear):
 			close()
 			return false
-	for id in Profile.IDS:
+	for id in Profile.IDS.slice(0,course_count):
 		var path:=IMAGES%id
 		if ResourceLoader.exists(path):photos.append(load(path))
 	show()
@@ -42,11 +58,12 @@ func close() -> void:
 	cast.clear()
 	photos.clear()
 	seconds=0.
+	course_count=0
 
 func step(dt:float,quiet:bool) -> bool:
 	if not visible:return false
 	seconds+=dt
-	if seconds>=DURATION:
+	if seconds>=duration():
 		close()
 		return false
 	for i in 3:

@@ -6,12 +6,16 @@ import re
 import subprocess
 import zipfile
 
+if __package__:
+    from .world_tour_mobile_source import COURSES, GUARDIANS
+else:
+    from world_tour_mobile_source import COURSES, GUARDIANS
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "artifacts/grand-prix/world-tour"
 TESTS = OUT / "tests"
 MEDIA = OUT / "media"
-IDS = "eldorado lava frost fjord forest falls dunes meadow lantern whale".split()
-CAST = ["sunrise-dragon", "ember-phoenix", "storm-white-tiger"]
+IDS = list(COURSES)
 
 
 def read(path):
@@ -28,31 +32,43 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def verify_flights(item, runs, proof):
+    key = item["id"]
+    expected = ["same"]*len(GUARDIANS) + ["three", "keyboard", "tour"]
+    check([r["mode"] for r in runs] == expected, key+" controls")
+    *trials, three, pulses, tour = runs
+    check(tuple(r["avatar"] for r in trials) == GUARDIANS, key+" roster")
+    free = trials[0]
+    check(all(free["seconds"] == r["seconds"] and free["splits"] == r["splits"]
+              for r in trials[1:]), key+" equal input")
+    for sample in runs:
+        laps = 3 if sample is three else 1
+        check(sample["id"] == key and sample["laps"] == laps and sample["recoveries"] == 0, key+" recovery")
+        check(sample["gates"] == len(item["gates"])*laps, key+" gate order")
+        check(len(sample["splits"]) == len(item["zone_names"])*laps, key+" splits")
+        check(sample["bits"] == (7 if sample is tour else 0), key+" awards")
+        check(sample["wind"] == int(sample is tour), key+" wind")
+    target = item["challenge"]["target"]
+    check(tour["seconds"] <= target < free["seconds"] and pulses["pulses"]>20, key+" pacing")
+    if key not in ["eldorado","lava"]:
+        check(3000 <= item["length_m"] <= 4050 and 12<=len(item["gates"])<=18, key+" course distance")
+        check(80 <= free["seconds"] <= 110, key+" standard time")
+    check(f"PASS steering required {key}" in proof and f"PASS {key} {len(runs)} full gameplay runs" in proof,
+          key+" neutral")
+    check(not re.search("ERROR:|WARNING:|FAILED|Assertion failed", proof), key+" flight log")
+    return free, three, pulses, tour
+
+
 def report_rows():
     metadata = read(TESTS / "course-data.json")
     check([row["id"] for row in metadata] == IDS, "Course order")
     output = []
     for item in metadata:
         key = item["id"]
-        free, other, third, three, pulses, tour = read(TESTS / f"flight-{key}.json")
-        all_runs = (free, other, third, three, pulses, tour)
-        check([r["mode"] for r in all_runs] == ["same"]*3+["three","keyboard","tour"], key+" controls")
-        check([r["avatar"] for r in all_runs[:3]] == CAST, key+" roster")
-        check(all(free["seconds"] == r["seconds"] and free["splits"] == r["splits"] for r in [other,third]), key+" equal input")
-        for sample in all_runs:
-            laps = 3 if sample is three else 1
-            check(sample["id"] == key and sample["laps"] == laps and sample["recoveries"] == 0, key+" recovery")
-            check(sample["gates"] == len(item["gates"])*laps, key+" gate order")
-            check(len(sample["splits"]) == len(item["zone_names"])*laps, key+" splits")
-            check(sample["bits"] == (7 if sample is tour else 0), key+" awards")
-            check(sample["wind"] == int(sample is tour), key+" wind")
-        target = item["challenge"]["target"]
-        check(tour["seconds"] <= target < free["seconds"] and pulses["pulses"]>20, key+" pacing")
-        if key not in ["eldorado","lava"]:
-            check(3000 <= item["length_m"] <= 4050 and 12<=len(item["gates"])<=18, key+" course distance")
-            check(80 <= free["seconds"] <= 110, key+" standard time")
+        runs = read(TESTS / f"flight-{key}.json")
         proof = (TESTS / f"region_test-{key}.log").read_text(encoding="utf-8-sig")
-        check("PASS steering required" in proof and "six full gameplay runs" in proof, key+" neutral")
+        free, three, pulses, tour = verify_flights(item, runs, proof)
+        target = item["challenge"]["target"]
         flight = OUT/"renders"/("release-"+key)
         bench = read(flight/"benchmark.json")
         check(bench["course"]==key and bench["gates"]==len(item["gates"]), key+" shipped gates")
@@ -101,6 +117,10 @@ def verify_package():
     return dict(directory=folder,sha256=digest(zip_path),size=zip_path.stat().st_size)
 def verify_journeys():
     """Link the verify logs and the original full laps with the same run ID."""
+    scores = list(range(3, 3*len(IDS)+1, 3))
+    # Each full lap earns three stars. Only the lap crossing a tier pays out.
+    gear = [sum(flag for tier, flag in ((10,1), (20,2), (30,4)) if stars-3 < tier <= stars)
+            for stars in scores]
     runs = {}
     for group, stages in [("restart", ["first","midpoint","resume","verify"]),
                           ("continuous", ["continuous","verify"])]:
@@ -112,18 +132,19 @@ def verify_journeys():
         for stage in stages:
             file = TESTS/f"tour_journey-{stage}-{run}.log"
             text = file.read_text(encoding="utf-8-sig")
-            score = 15 if stage in ["first","midpoint"] else 30
+            count = len(IDS)//2 if stage in ["first","midpoint"] else len(IDS)
+            score = 3*count
             check(not re.search(r"ERROR:|WARNING:|FAILED|Assertion failed",text), file.name)
             check(f"PASS journey {stage} {score} stars using actual controls" in text,file.name+" no score")
             logs[stage] = file.name
             if stage in ["midpoint","verify"]:
                 names = re.findall(r"^STATS reloaded (\w+) ",text,re.M)
-                check(names==IDS[:score//3],stage+" restored course order")
+                check(names==IDS[:count],stage+" restored course order")
             else:
                 legs.extend(re.findall(r"^TOUR (\w+) (\S+) ([\d.]+) s, (\d+) gates, (\d+) stars, new gear (\d+)",text,re.M))
         check([r[0] for r in legs]==IDS,"Order of flights")
-        check([int(r[4]) for r in legs]==list(range(3,31,3)),"Star counts")
-        check([int(r[5]) for r in legs]==[0,0,0,1,0,0,2,0,0,4],"Equipment thresholds")
+        check([int(r[4]) for r in legs]==scores,"Star counts")
+        check([int(r[5]) for r in legs]==gear,"Equipment thresholds")
         runs[group] = {"logs":logs,"legs":legs}
     check([r[2:] for r in runs["restart"]["legs"]]==[r[2:] for r in runs["continuous"]["legs"]],"Different lap totals")
     return runs
@@ -146,6 +167,8 @@ def write_report(data, package, runs):
     worst=min(data,key=lambda i:i["timing"]["fps"])
     best=max(data,key=lambda i:i["timing"]["fps"])
     total=sum(i["metres"] for i in data)
+    count = len(data)
+    midpoint = count//2
     report=[
         "# 드래곤 레이스 · 월드 투어 검증 기록",
         "",
@@ -153,9 +176,9 @@ def write_report(data, package, runs):
         "",
         "## 실제 게임 화면",
         "",
-        "[수호수 정면과 비행 후면](media/cast.jpg) · [외형 보상 착용](media/wardrobe.jpg) · [코스 10곳 한눈에](media/maps.jpg) · [큰 화면으로 보기](media/atlas.jpg)",
+        f"[수호수 정면과 비행 후면](media/cast.jpg) · [외형 보상 착용](media/wardrobe.jpg) · [코스 {count}곳 한눈에](media/maps.jpg) · [큰 화면으로 보기](media/atlas.jpg)",
         "",
-        f"10개 코스의 비행 거리 합계는 {total/1000:.2f}km다. 캐릭터 3종에 같은 자동 조향을 적용해 매 물리 스텝 위치와 각 구간 기록을 대조했다. 각 코스의 기본 1랩과 3랩, 간헐적인 키 입력, 투어 도전에서 복귀가 없었다. 정지 상태로 두거나 조작하지 않으면 완주하지 못하는 조건도 확인했다.",
+        f"{count}개 코스의 비행 거리 합계는 {total/1000:.2f}km다. 캐릭터 {len(GUARDIANS)}종에 같은 자동 조향을 적용해 매 물리 스텝 위치와 각 구간 기록을 대조했다. 각 코스의 기본 1랩과 3랩, 간헐적인 키 입력, 투어 도전에서 복귀가 없었다. 정지 상태로 두거나 조작하지 않으면 완주하지 못하는 조건도 확인했다.",
         "",
         "## 주행",
         "",
@@ -172,7 +195,7 @@ def write_report(data, package, runs):
         "",
         "## 저장과 이어하기",
         "",
-        f'재실행 경로는 [앞 다섯 지역](tests/{runs["restart"]["logs"]["first"]})에서 15개를 모은 뒤 [새 프로세스](tests/{runs["restart"]["logs"]["midpoint"]})에서 열어 [나머지 다섯 곳](tests/{runs["restart"]["logs"]["resume"]})을 완주했다. [다시 열기](tests/{runs["restart"]["logs"]["verify"]})로 별 30개와 장식 및 엔딩을 확인했다. [연속 투어](tests/{runs["continuous"]["logs"]["continuous"]})의 주행 시간, 관문 수, 별과 보상 변화가 일치했다.',
+        f'[첫 {midpoint}개 코스](tests/{runs["restart"]["logs"]["first"]})에서 별 {midpoint*3}개를 모은 뒤 [게임을 다시 실행](tests/{runs["restart"]["logs"]["midpoint"]})해 [나머지 {count-midpoint}개 코스](tests/{runs["restart"]["logs"]["resume"]})를 완주했다. [다시 열기](tests/{runs["restart"]["logs"]["verify"]})로 별 {count*3}개와 장식 및 엔딩을 확인했다. [연속 투어](tests/{runs["continuous"]["logs"]["continuous"]})의 주행 시간, 관문 수, 별과 보상 변화가 일치했다.',
         "",
         "저장 시점이 다른 프로필끼리 별을 합치고 헤더나 필드가 손상돼도 다른 지역 진행을 읽는다. 동점 재도전과 별·고스트·기록의 독립적인 파일 오류는 [저장 시험](tests/save_recovery_test.log)에 남겼다. [안내 시험](tests/player_cues_test.log)에서 용암 출구 승인, 안쪽 회랑 유도, 군도 고도, 남은 게이지에 맞춘 보충량도 확인했다.",
         "",
@@ -212,12 +235,12 @@ def write_report(data, package, runs):
         "",
         "- [비행](../../../godot/flight.gd), [물리·관문](../../../godot/course.gd), [경로](../../../godot/route.gd), [HUD](../../../godot/hud.gd)에서 같은 [코스 목록](../../../godot/tour/catalog.gd)을 참조한다. ID에 맞는 장면과 음원만 열고 바꿀 때 이전 장면을 해제한다.",
         "- [투어·고스트·수호수·보상](../../../godot/tour/), [지역별 경로·충돌·재질](../../../godot/regions/), [모델·음원](../../../godot/art/), [Blender 제작 코드](../../../tools/blender/), [악보와 합성](../../../tools/tour_score.py) 및 [실행 검사](../../../godot/tests/)를 추가했다.",
-        "- 제작 단계에서 사용한 모델 원본과 치수는 [검사 자료](qa/)에, 주요 수정 사항은 [제작 경과](../../../docs/WINDOWS_WORLD_TOUR_PROGRESS.md)에 남겼다. [아트 제작 기록](qa/production-notes.md)에서 주요 구도와 조형 변경을 확인할 수 있다.",
+        "- [기존 지역 제작 경과](../../../docs/WINDOWS_WORLD_TOUR_PROGRESS.md)와 [산호 용궁·노을 시계도시](../../../docs/WORLD_TOUR_TWELVE.md)에 조형과 비행 시험을 기록했다. 새 두 지역의 음악과 환경음은 OpenAI Sound로 제작하고 게임용으로 편집했다.",
         "- [빌드](../../../tools/world_tour_build.ps1), [격리 촬영](../../../tools/world_tour_render.py), [촬영용 조향](../../../tools/tour_take.gd), [음향과 인코딩](../../../tools/world_tour_video.py), [보고서 생성](../../../tools/world_tour_report.py)은 게임 설치 없이 저장소에서 사용하는 개발 도구다.",
         "",
         "## 단순화와 검증 범위",
         "",
-        "- 비행 물리와 판정은 수호수 셋이 공유한다. 옛 엘도라도와 용암 왕국의 기록 키를 읽고 유지한다. [원본 비행 비교](tests/catalog_test.log)와 [지역별 목표 보정](tests/pace_targets.log)에 실제 시험값을 남겼다.",
+        "- 모든 수호수는 같은 비행 물리와 판정을 사용한다. 옛 엘도라도와 용암 왕국의 기록 키를 읽고 유지한다. [원본 비행 비교](tests/catalog_test.log)와 [지역별 목표 보정](tests/pace_targets.log)에 실제 시험값을 남겼다.",
         "- 큰 구조물은 단순화한 충돌 경계를 사용한다. 식생과 작은 장식을 모두 충돌체로 만들지 않았다. 새 지역의 카메라와 몸체 사이 시야는 실제 모델의 삼각형을 사용한 별도 검사로 확인했다. 이 검사는 두 자동 조향 경로 중심과 좌우를 표본으로 사용하며 모든 자유 비행 위치를 포괄하지 않는다.",
         "- 화면은 Windows의 한국어 글꼴을 쓴다. Windows x64 서명 없는 빌드이고 설치 프로그램이 없다. 60Hz 시뮬레이션의 자동 조향 시험으로 사람의 반응 시간이나 장시간 주행의 난이도까지 측정할 수는 없다.",
         "",

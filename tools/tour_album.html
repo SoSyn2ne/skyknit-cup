@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>열 개의 하늘 · 드래곤 레이스</title>
+<title>월드 투어 · 드래곤 레이스</title>
 <style>
 :root{--ink:#081821;--panel:#102734;--hint:#aec5ca;--line:#25424d;--gold:#ffcf7c;--paper:#f4f6f0}
 *{box-sizing:border-box}
@@ -108,7 +108,7 @@ dialog button{min-width:44px;color:var(--gold)}
 <body>
 <header>
  <div class="brand"><svg viewBox="0 0 64 36" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M1 9q19 0 31 21Q44 9 63 9M7 18l14 8m36-8-14 8"/><circle cx="32" cy="10" r="7"/></svg>드래곤 레이스</div>
- <nav aria-label="비교 이미지"><button data-board="maps">전체 코스</button><button data-board="cast">세 수호수</button><button data-board="wardrobe">외형 보상</button><a href="검증결과.md">검증 기록</a></nav>
+ <nav aria-label="비교 이미지"><button data-board="maps">전체 코스</button><button data-board="cast">수호수</button><button data-board="wardrobe">외형 보상</button><a href="검증결과.md">검증 기록</a></nav>
  <a class="play" href="DragonRace-WorldTour-Windows-x64.zip" download>Windows ZIP <span aria-hidden="true">↓</span></a>
 </header>
 <main>
@@ -136,13 +136,13 @@ dialog button{min-width:44px;color:var(--gold)}
   <div class="actions"><a id="watch" target="_blank" rel="noopener">원본 MP4 ↗</a><a id="route" target="_blank" rel="noopener">지도 PNG ↗</a><a href="Windows/README-ko.md">한국어 조작법 ↗</a></div>
  </section>
  <aside aria-label="코스 목록">
-  <div class="line"><h2>열 개의 하늘</h2><span class="position" id="total"></span></div>
+  <div class="line"><h2>코스 목록</h2><span class="position" id="total"></span></div>
   <div id="courses"></div>
  </aside>
 </main>
 <footer>
  <p>실행 중인 게임에서 촬영한 자동 조향 영상입니다. 투어는 도전 경로와 가속을 사용합니다. 원화는 제작용 그림으로 따로 표시했습니다.</p>
- <a href="media/atlas.jpg" target="_blank" rel="noopener">열 코스 큰 이미지 ↗</a>
+ <a href="media/atlas.jpg" target="_blank" rel="noopener">전체 코스 크게 보기 ↗</a>
 </footer>
 <dialog id="gallery"><div class="line"><h2 id="caption"></h2><div class="actions"><a target="_blank" rel="noopener" id="original">크게 보기 ↗</a><button id="close" aria-label="비교 이미지 닫기" title="닫기 (Esc)">닫기</button></div></div><img id="board" alt=""></dialog>
 <script>
@@ -207,7 +207,7 @@ courses.forEach((row,i)=>{
  });
  el('courses').append(button);
 });
-el('total').textContent=distance(courses.reduce((sum,c)=>sum+c.metres,0));
+el('total').textContent=courses.length+'개 · '+distance(courses.reduce((sum,c)=>sum+c.metres,0));
 tabs.forEach(b=>b.addEventListener('click',()=>show(current,b.dataset.view)));
 all('[data-board]').forEach(b=>b.addEventListener('click',()=>{
  video.pause();

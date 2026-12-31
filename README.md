@@ -4,17 +4,17 @@
 
 ## [월드 투어 바로 플레이](https://sosyn2ne.github.io/skyknit-cup/play/)
 
-설치 없이 Godot 월드 투어를 시작합니다. [용암 왕국](https://sosyn2ne.github.io/skyknit-cup/play/) · [엘도라도](https://sosyn2ne.github.io/skyknit-cup/play/?course=eldorado) · [엘프 숲](https://sosyn2ne.github.io/skyknit-cup/play/?course=forest)
+설치 없이 Godot 월드 투어를 시작합니다. [용암 왕국](https://sosyn2ne.github.io/skyknit-cup/play/) · [엘도라도](https://sosyn2ne.github.io/skyknit-cup/play/?course=eldorado) · [엘프 숲](https://sosyn2ne.github.io/skyknit-cup/play/?course=forest) · [산호 용궁](https://sosyn2ne.github.io/skyknit-cup/play/?course=coral) · [노을 시계도시](https://sosyn2ne.github.io/skyknit-cup/play/?course=clockwork)
 
-PC에서는 **Enter**로 출발하고 **T**로 월드 투어, **C**로 수호수를 고릅니다. 휴대폰에서는 게임이 자동으로 가로로 열립니다. **출발**을 누르면 바로 비행할 수 있습니다. 자유 비행에서 **코스 목록**을 열면 열 코스를 바로 고를 수 있습니다. 기록과 고스트는 플레이한 브라우저에 저장됩니다. [웹 실행과 빌드 안내](docs/GODOT_WEB.md)
+PC에서는 **Enter**로 출발하고 **T**로 월드 투어, **C**로 수호수를 고릅니다. 휴대폰에서는 게임이 자동으로 가로로 열립니다. **출발**을 누르면 바로 비행할 수 있습니다. 왼쪽 아래 **코스 이름**을 누르면 12개 코스 사진이 한 화면에 보입니다. 자유 비행은 순서에 상관없이 1랩 또는 3랩을 고를 수 있습니다. 기록과 고스트는 플레이한 브라우저에 저장됩니다. [웹 실행과 빌드 안내](docs/GODOT_WEB.md)
 
-첫 화면에 **앱 설치**가 보이면 눌러서 브라우저 설치 창을 여세요. 버튼이 없으면 **코스 목록 → 설치 방법**을 확인하세요. iPhone은 Safari의 공유 메뉴에서 **홈 화면에 추가**를 선택하세요. 설치한 앱에서 **저장됨** 표시가 있는 코스는 오프라인에서도 플레이할 수 있습니다. [설치와 오프라인 실행](docs/GODOT_WEB.md#앱-설치하기)
+첫 화면에 **앱 설치**가 보이면 눌러서 브라우저 설치 창을 여세요. 버튼이 없으면 **코스 목록 → 설치 방법**을 확인하세요. iPhone은 Safari의 공유 메뉴에서 **홈 화면에 추가**를 선택하세요. 설치한 앱에서 번호 옆에 **✓** 표시가 있는 코스는 오프라인에서도 플레이할 수 있습니다. [설치와 오프라인 실행](docs/GODOT_WEB.md#앱-설치하기)
 
 ## Windows 월드 투어
 
-[Godot 4.8 프로젝트](godot/project.godot)에서 수호수 세 종과 독립 코스 열 곳, 별 30개, 개인 고스트와 엔딩을 플레이할 수 있습니다. Godot 프로젝트 관리자에서 `godot/project.godot`을 가져온 뒤 첫 리소스 변환이 끝나면 F5로 실행합니다.
+[Godot 4.8 프로젝트](godot/project.godot)에서 수호수 네 종과 독립 코스 열두 곳, 별 36개, 개인 고스트와 엔딩을 플레이할 수 있습니다. Godot 프로젝트 관리자에서 `godot/project.godot`을 가져온 뒤 첫 리소스 변환이 끝나면 F5로 실행합니다.
 
-커브 방향으로 선회하면서 **Shift**를 누르고 흰 눈금이 금색에 들어올 때 놓으면 공중 드리프트로 가속합니다. 패드는 **LT / L2**를 사용합니다. [조작과 설치 안내](godot/README.md) · [Windows 검증 기록](docs/WINDOWS_WORLD_TOUR_PROGRESS.md)
+커브 방향으로 선회하면서 **Shift**를 누르고 흰 눈금이 금색에 들어올 때 놓으면 공중 드리프트로 가속합니다. 패드는 **LT / L2**를 사용합니다. [조작과 설치 안내](godot/README.md) · [12코스 확장 기록](docs/WORLD_TOUR_TWELVE.md) · [기존 Windows 검증 기록](docs/WINDOWS_WORLD_TOUR_PROGRESS.md)
 
 ## 기존 브라우저판 콘텐츠
 

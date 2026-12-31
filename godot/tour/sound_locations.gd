@@ -2,7 +2,7 @@ extends RefCounted
 
 # Coordinates match the local models. Mobile and desktop hear the same
 # position relative to the rider, not the follow camera behind the rider.
-const WET := ["eldorado","fjord","forest","falls","lantern"]
+const WET := ["eldorado","fjord","forest","falls","lantern","coral"]
 const HARBOR := Vector3(48.,5.,-73.)
 const VESSELS := [Vector3(-38,20,-302),Vector3(39,20,-313)]
 const ROOTS := [Vector3(-77,14,-217),Vector3(81,14,-340),Vector3(-82,14,-452)]
@@ -29,6 +29,8 @@ static func anchor(id:String,world,race) -> Vector3:
 		"meadow":return Vector3(312.5,233.,-559.4)
 		"lantern":return nearest(p,EAVES)
 		"whale":return world.giant.global_position
+		"coral":return nearest(p,[Vector3(36,3,-86),Vector3(-28,4,-392),Vector3(5,5,-959),Vector3(389,3,-535)])
+		"clockwork":return nearest(p,[Vector3(32,168,-268),Vector3(-230,144,-639),Vector3(466,214,-28)])
 	return p
 
 static func water_level(id:String,p:Vector3) -> float:

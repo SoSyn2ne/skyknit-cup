@@ -155,7 +155,7 @@ func race_test(i:int) -> void:
 	expect(count("finish")==1,"no repeated finish")
 	print("MIX ",id," ",voice," strokes=",beat," gates=",count("gate")," charge=",count("charge")," near=",snappedf(closest,.01)," pan=",snappedf(max_lr,.01)," water=",snappedf(peak_water,.01)," time=",r.elapsed)
 	if game.victory.visible:game.command(KEY_ENTER)
-	if i<9:game.command(KEY_ENTER)
+	if i<game.Profile.IDS.size()-1:game.command(KEY_ENTER)
 
 func run() -> void:
 	if AudioServer.get_driver_name()!="Dummy":
@@ -177,11 +177,15 @@ func run() -> void:
 	s.output=true
 	controls()
 	s.output=false
-	for i in 10:
+	var courses:int=game.Profile.IDS.size()
+	for i in courses:
 		await race_test(i)
 		if errors>0:break
-	expect(game.profile.total()==30,"all 30 stars")
+	expect(game.profile.total()==3*courses,"all tour stars")
 	if not errors:await free_laps()
+	game.music.stop()
+	game.music.stream=null
 	game.free()
+	await create_timer(.37).timeout
 	if not errors:print("PASS Sound signals, wings, spatial beds, water, mute and tour")
 	quit(int(errors>0))

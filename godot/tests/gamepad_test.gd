@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Godot events stay inside this headless scene tree. No OS keys, real
-# controller or desktop injection. Replay the entire ten-course campaign.
+# controller or desktop injection. Replay the entire campaign.
 const DT:=1./60.
 const Device:=79
 var game
@@ -110,24 +110,26 @@ func run() -> void:
 	tap(JOY_BUTTON_B)
 	expect(not game.race.running,"leave pause")
 	tap(JOY_BUTTON_Y)
-	for i in 10:
+	var count:int=game.Profile.IDS.size()
+	for i in count:
 		tap(JOY_BUTTON_X)
 		tap(JOY_BUTTON_DPAD_RIGHT)
 		tap(JOY_BUTTON_A)
 		await fly(i)
 		if failures>0:break
-		if i==9:
-			expect(game.victory.visible and game.victory.photos.size()==10,"album")
+		if i==count-1:
+			expect(game.victory.visible and game.victory.photos.size()==count,"album")
 			tap(JOY_BUTTON_A)
 			tap(JOY_BUTTON_BACK)
 			expect(game.victory.visible,"reopen")
 			tap(JOY_BUTTON_B)
+		else:expect(not game.victory.visible,"no early ending")
 		if game.new_gear:
 			tap(JOY_BUTTON_X)
 			tap({1:JOY_BUTTON_X,2:JOY_BUTTON_Y,4:JOY_BUTTON_LEFT_SHOULDER}[game.new_gear])
 			tap(JOY_BUTTON_A)
 		expect(game.profile.gear==game.profile.unlocked_gear(),"gear at "+str(i))
-		if i<9:tap(JOY_BUTTON_A)
+		if i<count-1:tap(JOY_BUTTON_A)
 	if not failures:
 		tap(JOY_BUTTON_B)
 		expect(not game.race.running and not game.race.finished and not game.victory.visible,"exit to select")
@@ -136,7 +138,10 @@ func run() -> void:
 		key.keycode=KEY_G
 		game._unhandled_key_input(key)
 		expect(not game.pad.active and game.profile.ghost_enabled,"keyboard handoff")
-		expect(game.profile.total()==30 and game.profile.gear==7,"rewards")
+		expect(game.profile.total()==count*3 and game.profile.gear==7,"rewards")
+	game.music.stop()
+	game.music.stream=null
 	game.free()
-	if not failures:print("PASS simulated pad, disconnect, 10 courses, 30 stars and 3 rewards")
+	await create_timer(.37).timeout
+	if not failures:print("PASS simulated pad, disconnect, ",count," courses, ",count*3," stars and 3 rewards")
 	quit(int(failures>0))

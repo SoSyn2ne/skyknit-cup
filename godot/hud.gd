@@ -127,6 +127,18 @@ func band(up:bool, depth:float) -> void:
 	draw_polygon(PackedVector2Array([Vector2(0,a),Vector2(size.x,a),Vector2(size.x,b),Vector2(0,b)]),
 		PackedColorArray([Color(FADE,.99),Color(FADE,.99),Color(FADE,0),Color(FADE,0)]))
 
+func launch_button(at:Vector2) -> void:
+	var face:=StyleBoxFlat.new()
+	face.bg_color=GOLD
+	face.set_corner_radius_all(10)
+	draw_style_box(face,Rect2(at,Vector2(230,76)))
+	var key:String=host.pad.cap("ENTER")
+	var key_width:=font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+24.
+	var offset:=at+Vector2(roundf((230.-key_width-76.)*.5),21)
+	draw_rect(Rect2(offset,Vector2(key_width,34)),Color(INK,.56),false,1.5,true)
+	draw_string(font,offset+Vector2(0,24),key,HORIZONTAL_ALIGNMENT_CENTER,key_width,18,INK)
+	draw_string(font,offset+Vector2(key_width+18,28),"출발",HORIZONTAL_ALIGNMENT_LEFT,-1,28,INK)
+
 func objectives(at:Vector2) -> void:
 	var done: int = host.profile.stars(race.route.id)
 	var required := ["완주",race.route.spec.challenge,stamp(race.route.spec.target)+" 이내 완주"]
@@ -156,8 +168,8 @@ func celebration() -> void:
 			var u:=Vector2(cos(n+t*2.8)*2.4,4.1).rotated(n*3.1+t*.76)
 			var ink:Color=[GOLD,PAPER,Color("7ce5d1")][n%3]
 			draw_line(Vector2(x,y)-u,Vector2(x,y)+u,Color(ink,.75*sin(PI*age)),2.42,true)
-	var total:int=host.profile.total()
-	var courses_count:int=host.Profile.IDS.size()
+	var total:int=film.collected(host.profile)
+	var courses_count:int=film.course_count
 	var max_stars:int=courses_count*3
 	var headline:="월드 투어 완주"
 	var sky_label:="열 곳의 하늘" if courses_count==10 else "%d곳의 하늘"%courses_count
@@ -170,7 +182,7 @@ func celebration() -> void:
 	centered(Vector2(middle,179),"별 %d개를 모두 모았습니다"%max_stars if total==max_stars else "모은 별   %d  /  %d"%[total,max_stars],23,GOLD)
 	var width:=minf(167.,(w-93.)/float(courses_count))
 	var top:=h-114.-width*.55
-	var focus:=mini(courses_count-1,int(maxf(0.,t-.83)*1.34))
+	var focus:=mini(courses_count-1,int(maxf(0.,t-.83)*film.CARDS_PER_SECOND))
 	for i in courses_count:
 		var id:String=host.Profile.IDS[i]
 		var x:=middle+width*(i-(courses_count-1)*.5)
@@ -184,10 +196,10 @@ func celebration() -> void:
 	if not host.phone:centered(Vector2(middle,h-24.),host.pad.cap("ENTER")+"    결과 보기" if race.finished else host.pad.cap("ESC")+"    코스 선택으로",16)
 
 func menu() -> void:
+	if host.web and not race.paused and not race.finished:return
 	var w := size.x
 	var h := size.y
 	var tour := race.touring
-	var idx := Course.Route.Catalog.ids().find(race.route.id)
 	var mode := "월드 투어" if tour else ("자유 비행   ·   3랩" if race.laps==3 else "자유 비행   ·   1랩")
 	var best := stamp(race.best) if race.best>0. else "첫 도전"
 	var record := "최고 기록    "+best if race.best>0. else best
@@ -196,6 +208,10 @@ func menu() -> void:
 	band(true,153.)
 	if race.paused:
 		label(Vector2(x,62),race.route.title+"      "+mode,21,GOLD)
+		var hint:="W S  상승·하강     A D  선회     SPACE  부스트     SHIFT  감속·드리프트"
+		if host.pad.active:
+			hint="왼쪽 스틱  비행      %s  부스트      %s  감속·드리프트"%[host.pad.cap("RT"),host.pad.cap("LT")]
+		label(Vector2(x,102),hint,17)
 		label(Vector2(x,h-180),"%d / %d 랩     %s" % [race.lap,race.laps,stamp(race.elapsed)],21,GOLD)
 		label(Vector2(x-4,h-110),"일시정지",54)
 		command(Vector2(x,h-50),"ESC","계속",true)
@@ -233,36 +249,29 @@ func menu() -> void:
 		command(Vector2(526,h-48),"ESC","코스 선택")
 		command(Vector2(734,h-48),"C","수호수")
 	else:
-		command(Vector2(x,64),"T","자유 비행으로" if tour else "월드 투어로",tour)
-		command(Vector2(296,64),"C","수호수")
-		var ghost := "고스트 "+("켬" if host.profile.ghost_enabled else "끔")
-		if not host.pace.available() and host.profile.ghost_enabled: ghost = "고스트 기록 대기"
-		command(Vector2(474,64),"G",ghost)
-		var course := "%02d  /  %02d" % [idx+1,Course.Route.Catalog.ids().size()]
-		label(Vector2(x,h-188),mode+"      "+course+"     ·     %.2f km" % (race.route.length*race.laps*.001),20,GOLD)
-		label(Vector2(x-4,h-105),race.route.title,57)
+		command(Vector2(x,64),"C","수호수")
+		command(Vector2(x+155,64),"T","자유 비행" if tour else "월드 투어")
+		if not tour:command(Vector2(x+345,64),"TAB","랩 전환")
+		if host.pace.available() or not host.profile.ghost_enabled:
+			command(Vector2(x+345 if tour else x+485,64),"G","고스트 "+("켬" if host.profile.ghost_enabled else "끔"))
+		var info:=mode
+		if race.best>0.:info+="      최고 "+best
+		label(Vector2(x,h-145),info,21,GOLD)
+		label(Vector2(x-4,h-64),race.route.title,57)
+		var title_width:=font.get_string_size(race.route.title,HORIZONTAL_ALIGNMENT_LEFT,-1,57).x
+		command(Vector2(x+title_width+29,h-77),"←  →","코스 선택")
 		if tour:
-			objectives(Vector2(w-427,h-193))
-			label(Vector2(541,h-116),record,20)
-		else:
-			label(Vector2(w-358,h-115),record,21,GOLD)
-		command(Vector2(x,h-48),"ENTER","출발",true)
-		command(Vector2(266,h-48),"←  →","코스 선택")
-		if not tour: command(Vector2(466,h-48),"TAB","1랩 전환" if race.laps==3 else "3랩 전환")
-		else: label(Vector2(476,h-49),"%d개 지역 열림"%(host.profile.opened()+1),17)
-		var hint := "W S  상승·하강    A D  선회    SPACE  부스트    SHIFT  감속·드리프트    ESC  일시정지"
-		if host.pad.active:
-			hint="왼쪽 스틱  비행      %s  부스트      %s  감속·드리프트      %s  일시정지"%[host.pad.cap("RT"),host.pad.cap("LT"),host.pad.cap("START")]
-		label(Vector2(w-732,h-48),hint,17)
+			objectives(Vector2(w-763,h-146))
+		launch_button(Vector2(w-292,h-126))
 	if not host.saved:
 		var failed:=PackedStringArray()
 		if not host.profile_saved:failed.append("투어 설정")
 		if not race.record_saved:failed.append("기록")
 		if not host.pace.ghost_saved:failed.append("고스트")
 		centered(Vector2(w*.5,119),"저장 확인 필요   ·   "+", ".join(failed),19,Color("ffac80"))
-	if host.victory.complete(host.profile):command(Vector2(w-433,64),"J","엔딩 다시 보기")
+	if host.victory.can_replay(host.profile):command(Vector2(w-433,64),"J","엔딩 다시 보기")
 	star(Vector2(w-201,54),15.,true)
-	label(Vector2(w-171,62),"%d / 30"%host.profile.total(),24,GOLD)
+	label(Vector2(w-171,62),"%d / %d"%[host.profile.total(),host.Profile.IDS.size()*3],24,GOLD)
 
 func challenge_cue() -> String:
 	var win := race.goals.skill
@@ -272,6 +281,10 @@ func challenge_cue() -> String:
 		if not height.is_empty():cue=height
 	if not win and race.route.spec.goal=="clean" and race.goals.failed:
 		cue="복귀 발생   ·   완주 가능"
+	if not win and race.route.spec.goal=="chime":
+		if race.goals.failed:cue="도전 실패   ·   완주 가능"
+		elif race.goals.deadline>=0.:
+			cue="시계 표식 %d/3   ·   %.1f초 남음"%[race.goals.chain,maxf(0.,race.goals.deadline-race.elapsed)]
 	if not win and race.route.spec.goal == "soar":
 		var band:Vector3 = race.route.spec.lift
 		if race.distance>=band.x-125. and race.distance<band.x:

@@ -4,10 +4,12 @@
 param(
     [ValidateSet('Import','Check','Test','Flight','Export','Zip')]
     [string[]] $Step = @('Import','Check','Test','Flight','Export','Zip'),
-    [ValidateSet('eldorado','lava','frost','fjord','forest','falls','dunes','meadow','lantern','whale')]
-    [string[]] $Course = @('eldorado','lava','frost','fjord','forest','falls','dunes','meadow','lantern','whale')
+    [ValidateSet('eldorado','lava','frost','fjord','forest','falls','dunes','meadow','lantern','whale','coral','clockwork')]
+    [string[]] $Course
 )
 $ErrorActionPreference = 'Stop'
+$allCourses = $MyInvocation.MyCommand.Parameters['Course'].Attributes.ValidValues
+if (!$PSBoundParameters.ContainsKey('Course')) { $Course = $allCourses }
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $proj = Join-Path $repo 'godot'
 $engine = Join-Path $repo 'artifacts\godot48\Godot_v4.8-stable_win64.exe'
@@ -82,6 +84,8 @@ try {
             'save_recovery_test','player_cues_test','gamepad_test','touch_test','flight_audio_test','audio_bus_test','objectives_test','course_data','capture_test','victory_test','frost_clearance_test','lane_test','pace_targets','tour_controls_test','grand_prix') {
             Invoke-TourTest $t
         }
+        Invoke-TourTest 'coral_test'
+        Invoke-TourTest 'clockwork_test'
     }
     if ('Flight' -in $Step) {
         foreach ($id in $Course) {
@@ -92,7 +96,7 @@ try {
                 Invoke-TourTest 'mesh_sight' $id
             }
         }
-        if ($Course.Count -eq 10 -and ($Course | Sort-Object -Unique).Count -eq 10) {
+        if ($Course.Count -eq $allCourses.Count -and ($Course | Sort-Object -Unique).Count -eq $allCourses.Count) {
             foreach ($part in @('restart','continuous')) {
                 $tag = $part+'_'+[guid]::NewGuid().ToString('N').Substring(0,8)
                 $stages = if ($part -eq 'restart') { 'first','midpoint','resume','verify' } else { 'continuous','verify' }

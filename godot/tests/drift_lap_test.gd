@@ -80,7 +80,7 @@ func run() -> void:
 		if free_count and tour_count:passed+=1
 	var stars:int=game.profile.total()
 	game.free()
-	if passed!=ids.size() or passed<10 or stars!=30:
+	if passed!=ids.size() or passed<10 or stars!=3*ids.size():
 		quit(1)
 		return
 	print("PASS ",passed," free + ",passed," tour laps, ",total," perfect drifts, ghost round trips, all gates, 0 recoveries, ",stars," stars")

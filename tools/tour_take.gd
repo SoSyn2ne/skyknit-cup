@@ -174,17 +174,29 @@ func run() -> void:
 	if mode=="board":
 		var media:=output.get_base_dir().get_base_dir().path_join("media")
 		var sheet=load("res://tests/media.gd").new()
-		root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
-		root.add_child(sheet)
-		if not sheet.prepare(scenario,media,Vector2(root.size)):
+		var dimensions:=Catalog.option(args,"--board-size","%dx%d"%[root.size.x,root.size.y]).split("x")
+		if dimensions.size()!=2:
+			quit(1)
+			return
+		var pixels:=Vector2i(int(dimensions[0]),int(dimensions[1]))
+		if mini(pixels.x,pixels.y)<100 or maxi(pixels.x,pixels.y)>4096:
+			quit(1)
+			return
+		var surface:=SubViewport.new()
+		surface.size=pixels
+		surface.disable_3d=true
+		surface.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		root.add_child(surface)
+		surface.add_child(sheet)
+		if not sheet.prepare(scenario,media,Vector2(pixels)):
 			quit(1)
 			return
 		await waiting(4)
-		var frame:=root.get_texture().get_image()
-		if not frame or frame.save_jpg(media.path_join(scenario+".jpg"),.984)!=OK:
+		var frame:=surface.get_texture().get_image()
+		if not frame or frame.get_size()!=pixels or frame.save_jpg(media.path_join(scenario+".jpg"),.984)!=OK:
 			quit(1)
 			return
-		print("PASS contact sheet ",scenario," ",root.size)
+		print("PASS contact sheet ",scenario," ",frame.get_size())
 		quit()
 		return
 	if mode == "profile":
@@ -229,7 +241,7 @@ func run() -> void:
 		if scenario == "gear":
 			for id in flight.Profile.IDS: flight.profile.settle(id,7)
 			for key in [KEY_1,KEY_2,KEY_3]: press(key)
-		for i in 3:
+		for i in flight.Profile.GUARDIANS.size():
 			await capture("%02d-front"%i)
 			press(KEY_TAB)
 			await capture("%02d-rear"%i)
@@ -413,12 +425,12 @@ func ghost_lap() -> void:
 	quit()
 
 func audition() -> void:
-	# Visit the three models via the same choice command as the game.
+	# Visit each model via the same choice command as the game.
 	press(KEY_C)
 	start_mix()
-	for frame in 182:
+	for frame in 60*flight.Profile.GUARDIANS.size():
 		for subframe in 2:
-			var next:=subframe==0 and frame in [9,65,118]
+			var next:bool=subframe==0 and frame%60==9
 			sound_tick(Vector2.ZERO,false,KEY_RIGHT if next else KEY_NONE)
 		await capture("flight-%04d"%frame)
 	mix.close()
@@ -544,7 +556,7 @@ func race_lap() -> void:
 		frames += 1
 		if r.finished: break
 	var tail:=90 if movie else 39
-	if movie and flight.victory.visible: tail+=int(flight.victory.DURATION*30.)
+	if movie and flight.victory.visible: tail+=ceili(flight.victory.duration()*30.)
 	for i in tail:
 		for j in 2:
 			if movie: sound_tick(Vector2.ZERO,false)

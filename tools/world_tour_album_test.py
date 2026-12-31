@@ -2,7 +2,7 @@
 import os
 import shutil
 
-from world_tour_render import REPO, TOUR, Command, Win32, run_isolated
+from world_tour_render import COURSES, REPO, TOUR, Command, Win32, run_isolated
 
 
 def main():
@@ -19,7 +19,7 @@ def main():
     command = Command([node, str(script)], REPO, folder, log)
     code = run_isolated(command, 160, Win32())
     report = log.read_text(encoding="utf-8") if log.is_file() else ""
-    if code or "PASS 10 videos" not in report:
+    if code or f"PASS {len(COURSES)} videos," not in report:
         raise RuntimeError(f"Album test {code}: "+report[-1300:])
     print(report.splitlines()[-1])
 
