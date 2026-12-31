@@ -43,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           $base = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
-          $editor = 'Godot_v4.8-stable_win64.zip'
+          $editor = 'Godot_v4.8-stable_win64.exe.zip'
           $templates = 'Godot_v4.8-stable_export_templates.tpz'
           $pins = @{
               $editor = '77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a'
