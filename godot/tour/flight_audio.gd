@@ -150,7 +150,7 @@ func race_events(r,dt:float) -> void:
 	_boost_gap=maxf(0.,_boost_gap-dt)
 	_brake_gap=maxf(0.,_brake_gap-dt)
 	if r.boosting and not _boosting and (_boost_gap==0. or r.drift.burst>0.):
-		var strong:bool = r.launch>0. or (r.drift.burst>0. and r.drift.result=="perfect")
+		var strong:bool = r.launch>0. or (r.drift.burst>0. and r.drift.released==3)
 		play("boost",-8. if strong else -10.,1.17 if strong else 1.)
 		_boost_gap=1.85
 	elif not r.boosting:

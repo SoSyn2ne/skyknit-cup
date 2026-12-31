@@ -120,6 +120,7 @@ func select() -> void:
 		tile(KEY_V,"속도 효과 "+("줄임" if reduced_motion else "기본"))
 		write(detail,race.route.title+"    ·    "+mode+"    "+stamp(race.elapsed),13.,GOLD)
 		write(title,"일시정지",27.)
+		write(Vector2(x,h-63.),"드리프트   좌우 선회 + 감속 유지로 3단계까지 충전   ·   놓으면 가속",12.,DRIFT_COLORS[0],w-2.*x)
 		tile(KEY_BACKSPACE,"코스 선택")
 		tile(KEY_R,"다시 시작")
 		tile(KEY_ESCAPE,"계속",true)
@@ -191,19 +192,19 @@ func flight() -> void:
 		var at:=rect.get_center()
 		var radius:=rect.size.x*.5
 		var drift_on:bool=not gas and race.drift.side!=0
-		var drift_sweet:bool=drift_on and race.drift.perfect()
-		var drift_ready:bool=drift_on and race.drift.ready()
-		var drift_cue_dir:int=race.drift.bend if not gas and not down and not drift_on else 0
-		var ink:=GOLD if (gas or drift_sweet) else (COOL if (drift_ready or drift_cue_dir!=0) else PAPER)
+		var level:int=race.drift.level() if drift_on else 0
+		var ink:=GOLD if gas else PAPER
 		var fill:=ink if down else Color(INK,.72)
 		if drift_on:
-			fill=Color(GOLD,.86) if drift_sweet else (Color(COOL,.82) if drift_ready else Color("36555a"))
+			ink=DRIFT_COLORS[level-1] if level else PAPER
+			fill=Color(INK,.88)
 		draw_circle(t.screen(at),radius*u,fill,true,-1.,true)
 		draw_arc(t.screen(at),(radius-2.)*u,0,TAU,56,Color(ink,.85),1.5*u,true)
 		if gas:
 			var burst_glow:bool=race.drift.burst>0. or race.launch>0.
 			if burst_glow:
-				draw_arc(t.screen(at),(radius+2.5)*u,0,TAU,56,Color(GOLD,.65),u*2.4,true)
+				var glow:Color=DRIFT_COLORS[race.drift.released-1] if race.drift.burst>0. else GOLD
+				draw_arc(t.screen(at),(radius+2.5)*u,0,TAU,56,Color(glow,.8),u*2.4,true)
 			if race.charge>0.:
 				draw_arc(t.screen(at),(radius-4.)*u,-PI/2.,-PI/2.+TAU*race.charge,70,GOLD,u*3.4,true)
 				write(at+Vector2(0,-2.),"부스트",13.,INK if down else ink,rect.size.x-22.,true)
@@ -212,16 +213,16 @@ func flight() -> void:
 				write(at+Vector2(0,4.),"가속 중" if burst_glow else "충전 중",13.,INK if down else ink,rect.size.x-18.,true)
 		else:
 			if drift_on:
-				var progress:=clampf(race.drift.held/race.drift.CLOSE,0.,1.)
-				draw_arc(t.screen(at),(radius-4.)*u,-PI/2.,-PI/2.+TAU*progress,60,INK if (drift_ready or drift_sweet) else COOL,u*3.4,true)
-				var label_txt:="지금!" if drift_sweet else ("놓기" if drift_ready else "유지")
-				write(at+Vector2(0,4.),label_txt,14. if drift_sweet else 13.,INK if (drift_ready or drift_sweet) else PAPER,rect.size.x-16.,true)
+				for i in 3:
+					var arc_start:=-PI/2.+i*TAU/3.+.06
+					var length:=TAU/3.-.12
+					var ring:=(radius-6.)*u
+					draw_arc(t.screen(at),ring,arc_start,arc_start+length,24,Color(PAPER,.25),u*3.4,true)
+					var part:=drift_fill(i)
+					if part>0.:draw_arc(t.screen(at),ring,arc_start,arc_start+length*part,24,DRIFT_COLORS[i],u*3.4,true)
+				write(at+Vector2(0,4.),"%d단계"%level if level else "충전",13.,ink,rect.size.x-18.,true)
 			else:
-				var caption := "감속"
-				var cue_visible := drift_cue_dir!=0 and race.drift.bend_age>=.45
-				if cue_visible:
-					caption = "드리프트 →" if drift_cue_dir>0 else "← 드리프트"
-				write(at+Vector2(0,4.),caption,12.5 if cue_visible else 13.,INK if down else ink,rect.size.x-14.,true)
+				write(at+Vector2(0,4.),"감속",13.,INK if down else ink,rect.size.x-14.,true)
 	var mid:=w*.5
 	if race.countdown>0. or race.elapsed<.78:
 		write(Vector2(mid,h*.39),str(ceili(race.countdown)) if race.countdown>0. else "GO",44.,GOLD,125.,true)
@@ -240,7 +241,7 @@ func flight() -> void:
 	var scale_ui := clampf((right-left)/340.,.49,.62)
 	var margin := minf((right-left)*.5,170.*scale_ui)
 	var x := clampf(mid,left+margin,right-margin)
-	drift_cue(t.screen(Vector2(x,h-36.)),u*scale_ui,true,(right-left)/scale_ui)
+	drift_cue(t.screen(Vector2(x,h-36.)),u*scale_ui,(right-left)/scale_ui)
 	var hint:=""
 	if race.wrong_way:hint="역주행"
 	elif remaining>0.:hint=notice

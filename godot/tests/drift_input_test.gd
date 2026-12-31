@@ -1,10 +1,9 @@
 extends SceneTree
 
-# Only Godot's local input queue and scene callbacks. Fly to the same real
-# bend before each attempt so a lost control cannot look like a good release.
+# Only Godot's local input queue and scene callbacks. Test on a straight.
 const DT:=1./60.
 const DEVICE:=79
-const HOLD:=24
+const HOLD:=60
 var game
 var failures:=0
 var checks:=0
@@ -52,19 +51,19 @@ func approach() -> bool:
 	for i in 2200:
 		game.advance(DT,r.pilot(),false)
 		if r.recoveries or not r.running:break
-		if r.countdown==0. and r.drift.bend and r.speed>=42.:
-			side=r.drift.bend
+		if r.countdown==0. and r.distance>=40.:
+			side=1
 			expect(r.drift.count==0 and r.drift.burst==0.,"new attempt")
 			return true
-	expect(false,"pilot failed to reach forest bend")
+	expect(false,"pilot failed to reach forest straight")
 	return false
 
 func charge(label:String,frames:=HOLD) -> void:
 	tick(frames)
 	var r=game.race
 	expect(r.braking and not r.recoveries,label+" brake delivery")
-	if frames==HOLD and label!="wrong way":
-		expect(r.drift.side==side and r.drift.held>=.35,label+" armed before release")
+	if frames==HOLD:
+		expect(r.drift.side==side and r.drift.level()==3,label+" fully charged")
 
 func release_check(label:String,success:bool) -> void:
 	tick(2)
@@ -73,15 +72,15 @@ func release_check(label:String,success:bool) -> void:
 	expect(r.running and not r.paused and not r.recoveries and not r.braking,label+" in flight")
 	expect(d.side==0 and d.count==int(success),label+" release count")
 	if success:
-		expect(d.perfects==1 and d.burst>0. and r.boosting and is_equal_approx(r.charge,1.),label+" free boost")
+		expect(d.max_charges==int(label!="medium") and d.burst>0. and r.boosting and is_equal_approx(r.charge,1.),label+" free boost")
 	else:
-		expect(d.perfects==0 and d.burst==0. and not r.boosting,label+" no reward")
+		expect(d.max_charges==0 and d.burst==0. and not r.boosting,label+" no reward")
 	checks+=1
 
 func keyboard(label:String,frames:=HOLD) -> void:
 	if not approach():return
-	var direction:= -side if label=="wrong way" else side
-	var steer:=KEY_D if direction>0 else KEY_A
+	if label=="left":side=-1
+	var steer:=KEY_D if side>0 else KEY_A
 	key(steer,true)
 	key(KEY_SHIFT,true)
 	charge(label,frames)
@@ -90,7 +89,7 @@ func keyboard(label:String,frames:=HOLD) -> void:
 		expect(game.race.paused,"focus loss pauses")
 	key(KEY_SHIFT,false)
 	if label=="focus loss":game.command(KEY_ESCAPE)
-	release_check(label,label=="keyboard")
+	release_check(label,label in ["keyboard","left","medium"])
 	key(steer,false)
 
 func controller(label:String) -> void:
@@ -174,13 +173,13 @@ func run() -> void:
 		else:
 			keyboard("keyboard")
 			keyboard("tap",3)
-			keyboard("late",45)
-			keyboard("wrong way")
+			keyboard("medium",45)
+			keyboard("left")
 			keyboard("focus loss")
 			controller("pad")
 			controller("disconnect")
 			controller("keyboard switch")
 		game.free()
 	expect(checks==13,"all attempts completed")
-	if not failures:print("PASS forest air drift, 3 controls, timing misses, touch wobble/overlap and input cancellation")
+	if not failures:print("PASS straight drift, 3 controls, tap, long hold, touch wobble/overlap and input cancellation")
 	quit(int(failures>0))

@@ -18,7 +18,7 @@ PC에서는 **Enter**로 출발하고 **T**로 월드 투어, **C**로 수호수
 
 [Godot 4.8 프로젝트](godot/project.godot)에서 수호수 네 종과 독립 코스 열두 곳, 별 36개, 개인 고스트와 엔딩을 플레이할 수 있습니다. Godot 프로젝트 관리자에서 `godot/project.godot`을 가져온 뒤 첫 리소스 변환이 끝나면 F5로 실행합니다.
 
-커브 방향으로 선회하면서 **Shift**를 누르고 흰 눈금이 금색에 들어올 때 놓으면 공중 드리프트로 가속합니다. 패드는 **LT / L2**를 사용합니다. [조작과 설치 안내](godot/README.md) · [12코스 확장 기록](docs/WORLD_TOUR_TWELVE.md) · [기존 Windows 검증 기록](docs/WINDOWS_WORLD_TOUR_PROGRESS.md)
+직선과 커브에서 좌우로 조향하며 **Shift**(패드 **LT / L2**, 터치 **감속**)를 누르세요. 날개 끝이 하늘색·금색·보라색으로 바뀌며, 감속을 놓으면 충전한 단계만큼 가속합니다. [조작과 설치 안내](godot/README.md) · [12코스 확장 기록](docs/WORLD_TOUR_TWELVE.md) · [기존 Windows 검증 기록](docs/WINDOWS_WORLD_TOUR_PROGRESS.md)
 
 ## 기존 브라우저판 콘텐츠
 

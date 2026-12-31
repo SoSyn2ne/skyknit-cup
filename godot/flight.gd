@@ -563,15 +563,15 @@ func draw_trail(i: int) -> void:
 	if trail.size() < 2: return
 	var flow := rush*lerpf(.18,1.,motion_scale)
 	var tint := Color(.69,.94,1.).lerp(Color(1.9,1.31,.48),smoothstep(.28,1.,flow))
-	var kick := smoothstep(0.,.34,race.drift.burst)*motion_scale
-	if race.drift.ready():
-		flow = maxf(flow,.69*motion_scale)
-		tint = Color(1.95,1.53,.59) if race.drift.perfect() else Color(.54,1.55,1.36)
-	elif kick > 0.:
-		flow = maxf(flow,kick)
-		tint = tint.lerp(Color(2.35,1.47,.32) if race.drift.result=="perfect" else Color(.55,1.66,1.47),kick)
+	var d := race.drift
+	var tier := d.released if d.burst>0. else d.level()
+	var glow := smoothstep(0.,.24,d.burst) if d.burst>0. else 1.
+	var kick := smoothstep(0.,.34,d.burst)*motion_scale
+	if tier:
+		flow = maxf(flow,(.48+.16*tier)*motion_scale*glow)
+		tint = tint.lerp(Hud.DRIFT_COLORS[tier-1].srgb_to_linear(),glow)
 	var feather := maxf(kick,smoothstep(.1,.29,race.drift.held)*motion_scale)
-	var thrust := airflow.thrust if not race.drift.ready() and kick < .01 else 0.
+	var thrust := airflow.thrust if not tier else 0.
 	tint = tint.lerp(Color(2.35,1.48,.47),thrust*.9)
 	feather = maxf(feather,.23*thrust+.14*airflow.impulse)
 	var radius := (.049+.072*flow+.045*kick+.029*thrust)*(1.+feather*2.2)
@@ -585,6 +585,36 @@ func draw_trail(i: int) -> void:
 		mesh.surface_add_vertex(trail[j]-width)
 		mesh.surface_set_uv(Vector2(.5+.5*feather,.5))
 		mesh.surface_add_vertex(trail[j]+width)
+	mesh.surface_end()
+	if tier: wing_flame(mesh,tip,i,tier,glow)
+
+# Three tapered tongues share the wind thread's soft edge and its material.
+# Use the wing's current position and flight direction, including during banks.
+func wing_flame(mesh:ImmediateMesh, tip:Vector3, wing:int, tier:int, glow:float) -> void:
+	var back := -race.direction
+	var across := back.cross(camera.position-tip).normalized()
+	var colour:Color = Hud.DRIFT_COLORS[tier-1].srgb_to_linear()
+	var length := (1.85+.92*tier)*(.6+.4*motion_scale)*(1.+.28*float(race.drift.burst>0.))
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	const QUAD := [0,1,2,2,1,3]
+	for strand in range(-1,2):
+		var wave := clock*12.+wing*2.3+strand*4.
+		var reach := length*((1. if strand==0 else .64)+.13*sin(wave)*motion_scale)
+		var previous := tip
+		var spread := across*.09
+		for j in range(1,6):
+			var t := j*.2
+			var sway := .12*sin(wave-t*6.)*motion_scale
+			var point := tip+back*(t*reach)+across*t*(sway+strand*.78)+Vector3.UP*t*t*.43
+			var edge := across*(.42+.10*tier)*(1.-t)*minf(t*7.,1.)
+			var heat := colour.lerp(Color.WHITE,.48*(1.-t)*(1.-t) if strand==0 else 0.)
+			mesh.surface_set_color(Color(heat,glow*(1.-.32*t)))
+			for k in QUAD:
+				var sign_x := -1. if k%2==0 else 1.
+				mesh.surface_set_uv(Vector2(.5+.28*sign_x,.5))
+				mesh.surface_add_vertex(previous+spread*sign_x if k<2 else point+edge*sign_x)
+			previous = point
+			spread = edge
 	mesh.surface_end()
 
 func _process(_dt: float) -> void:

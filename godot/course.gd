@@ -280,15 +280,16 @@ func step(dt: float, stick: Vector2, boost: bool, brake := false) -> void:
 	if brake: desired = 30. if drift.side else BRAKE_SPEED
 	var acceleration := 32. if boosting else 19.
 	if drift.burst > 0.:
-		acceleration = 104.
-		if drift.result == "perfect": desired += 6.
+		acceleration = 96. + 12.*drift.released
+		desired += Drift.EXTRA_SPEED[drift.released]
 	speed = move_toward(speed,desired,dt*(34. if brake else acceleration if speed < desired else 6.))
 	var heading := tangent + right*controls.x*(1.48 if drift.side else 1.3) + up*controls.y*.94
 	heading.y += thermal*.12
 	if not shortcut:
 		heading += right*clampf(offset.dot(right)*.004,-.08,.08)*(1.-controls.length())
 		heading += up*clampf(offset.dot(up)*.018,-.36,.36)*(1.-absf(controls.y))
-	steering_time = steering_time+dt if absf(controls.x) > .94 else 0.
+	# Holding a drift must not trigger the sustained-stick U-turn.
+	steering_time = steering_time+dt if not drift.side and absf(controls.x) > .94 else 0.
 	var turn_back := smoothstep(.85,1.65,steering_time)
 	heading = heading.rotated(Vector3.UP,-signf(controls.x)*turn_back*1.39)
 	var last := direction

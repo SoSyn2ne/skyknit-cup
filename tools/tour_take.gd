@@ -443,8 +443,8 @@ func audition() -> void:
 func drift_lap() -> void:
 	var r = flight.race
 	var movie := mode in ["movie","audio"]
-	var turns := [[544,1,24],[976,-1,17],[1660,1,24],[2015,-1,41],[3040,1,24],[3390,-1,24]]
-	var moments := {8:"fold",16:"open",24:"sweet",30:"release",36:"strike",41:"spread",54:"exit",79:"coast"}
+	var turns := [[82,1,72],[544,1,20],[976,-1,40],[1660,1,60],[2015,-1,32],[3040,1,65]]
+	var moments := {8:"fold",17:"sky",27:"skyline",36:"gold",48:"gold-flight",56:"purple",67:"full",77:"release",85:"exit",96:"coast"}
 	var turn := 0
 	var step := -1
 	var frames := 0
@@ -460,14 +460,14 @@ func drift_lap() -> void:
 			await capture("02-00-bend-%04d"%int(r.distance))
 		if not movie and tick%24==0 and r.distance>=1280. and r.distance<1297.:
 			await capture("02-90-long-%04d"%int(r.distance))
-		if not movie and turn==0 and tick%30==0 and r.distance>=508. and r.distance<540.:
+		if not movie and turn==1 and tick%30==0 and r.distance>=508. and r.distance<540.:
 			await capture("01-00-approach-%04d"%int(r.distance))
 		if turn<turns.size() and step<0 and r.distance>=turns[turn][0]:
 			step=0
 			print("TURN ",turn+1," frame=",frames," t=",r.elapsed," m=",r.distance," speed=",r.speed)
 		var brake:bool=step>=0 and step<turns[turn][2]
 		var stick:Vector2=r.pilot() if r.running else Vector2.ZERO
-		if brake:stick=Vector2(turns[turn][1],0.)
+		if brake and step<5:stick.x=turns[turn][1]*.58
 		elif step>=0 and step==turns[turn][2]:print("RELEASE ",turn+1," frame=",frames," stick=",stick)
 		if flight.phone:
 			if scenario=="drift-min":
@@ -481,10 +481,10 @@ func drift_lap() -> void:
 		if step>=0:
 			step+=1
 			if step in moments or (step==1 and not movie):
-				if not movie and (turn<2 or step in [24,54]):
+				if not movie and (turn==0 or step in [17,36,56,77]):
 					await capture("%02d-%02d-%s"%[turn+1,step,moments.get(step,"entry")])
 				print("SAMPLE ",turn+1," ",step," ",r.elapsed," ",r.speed," ",r.pos," ",r.direction," ",r.boosting)
-			if step>=80:
+			if step>=turns[turn][2]+32:
 				turn+=1
 				step= -1
 		if r.recoveries:
@@ -505,12 +505,11 @@ func drift_lap() -> void:
 	else:
 		await waiting(3)
 		await capture("99-finish")
-	if "drift" in r:
-		print("DRIFT count=",r.drift.count," perfect=",r.drift.perfects)
-		if r.drift.count!=5 or r.drift.perfects!=4:
-			push_error("Incorrect turn rewards")
-			quit(1)
-			return
+	print("DRIFT count=",r.drift.count," full=",r.drift.max_charges)
+	if r.drift.count!=turns.size() or r.drift.max_charges!=3:
+		push_error("Incorrect drift rewards")
+		quit(1)
+		return
 	if not r.finished or r.index!=r.route.gates.size() or turn!=turns.size():
 		quit(1)
 		return

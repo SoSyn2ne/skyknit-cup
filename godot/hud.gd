@@ -2,6 +2,7 @@ extends Control
 
 const Course = preload("res://course.gd")
 const GOLD := Color("ffda80")
+const DRIFT_COLORS := [Color("77d6ff"), GOLD, Color("cf9aff")]
 const PAPER := Color("fff8e2")
 const INK := Color("0a2227")
 const FADE := Color(.015,.058,.067,.90)
@@ -208,10 +209,11 @@ func menu() -> void:
 	band(true,153.)
 	if race.paused:
 		label(Vector2(x,62),race.route.title+"      "+mode,21,GOLD)
-		var hint:="W S  상승·하강     A D  선회     SPACE  부스트     SHIFT  감속·드리프트"
+		var hint:="W S  상승·하강     A D  선회     SPACE  부스트     SHIFT  감속"
 		if host.pad.active:
-			hint="왼쪽 스틱  비행      %s  부스트      %s  감속·드리프트"%[host.pad.cap("RT"),host.pad.cap("LT")]
+			hint="왼쪽 스틱  비행      %s  부스트      %s  감속"%[host.pad.cap("RT"),host.pad.cap("LT")]
 		label(Vector2(x,102),hint,17)
+		label(Vector2(x,135),"드리프트    좌우 선회 + %s 유지로 3단계까지 충전    ·    놓으면 가속"%host.pad.cap("SHIFT"),17,DRIFT_COLORS[0])
 		label(Vector2(x,h-180),"%d / %d 랩     %s" % [race.lap,race.laps,stamp(race.elapsed)],21,GOLD)
 		label(Vector2(x-4,h-110),"일시정지",54)
 		command(Vector2(x,h-50),"ESC","계속",true)
@@ -294,70 +296,54 @@ func challenge_cue() -> String:
 	return "도전 성공" if win else cue
 
 func drift_recap() -> String:
-	return "드리프트 %d회   ·   퍼펙트 %d회"%[race.drift.count,race.drift.perfects]
+	return "드리프트 %d회   ·   3단계 %d회"%[race.drift.count,race.drift.max_charges]
 
-# Keep the timing line below the wing tips and above the bottom inset.
-# Colour shows the bonus zone, while text and a moving notch show when to let go.
-func drift_cue(anchor: Vector2, unit := 1., phone := false, span := 400.) -> void:
+# The centre gauge and the brake ring use the same three charge intervals.
+func drift_fill(index: int) -> float:
+	var marks := race.drift.THRESHOLDS
+	var start: float = marks[index-1] if index else 0.
+	return clampf(inverse_lerp(start,marks[index],race.drift.held),0.,1.)
+
+func drift_cue(anchor: Vector2, unit := 1., span := 400.) -> void:
 	var d := race.drift
-	if race.wrong_way or (not d.side and not d.bend and d.notice<=0.): return
+	if race.wrong_way or (not d.side and d.notice<=0.): return
 	var message := ""
 	var ink := PAPER
-	var arrow := 0
-	var mint := Color("8bffe9")
 	if d.side:
-		if d.ready():
-			message = "지금 놓기"
-			ink = GOLD if d.perfect() else mint
-		else:
-			message = "금빛에 놓기"
-	elif d.notice > 0.:
+		var level: int = d.level()
+		message = "드리프트 충전 중"
+		if level:
+			ink = DRIFT_COLORS[level-1]
+			message = "3단계   ·   최대 충전" if level==3 else "드리프트 %d단계"%level
+		if d.protected_zone: message = "무부스트 구간"
+	else:
 		match d.result:
-			"good":
-				message = "드리프트 가속"
-				ink = mint
-			"perfect":
-				message = "퍼펙트 드리프트"
-				ink = GOLD
-			"late": message = "더 일찍 놓기" if span<240. else "조금 더 일찍 놓기"
-			"early": message = "더 길게 누르기" if span<240. else "조금 더 길게 누르기"
-	elif not race.braking and d.bend_age < 1.8:
-		arrow = d.bend
-		var key: String = "감속" if phone and not host.pad.active else host.pad.cap("SHIFT")
-		var turn := "오른쪽" if arrow>0 else "왼쪽"
-		if not phone and not host.pad.active: turn = "D" if arrow>0 else "A"
-		message = key if span<240. else "%s + %s"%[turn,key]
-		if span >= 320.: message += "   드리프트"
-	if message.is_empty(): return
+			"charged":
+				ink = DRIFT_COLORS[d.released-1]
+				message = "%d단계 가속"%d.released
+			"early": message = "조금 더 길게 누르기"
+			"protected": message = "무부스트 구간"
+			_: return
 	var px := roundi(unit*21.)
 	var text_width := font.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-	var space := 34. if arrow else 17.
-	var half := minf(span*.5-17.,maxf(118.,text_width/(2.*unit)+space))
-	px = mini(px,floori(px*2.*unit*(half-space)/text_width))
+	var half := minf(span*.5-17.,maxf(118.,text_width/(2.*unit)+17.))
+	px = mini(px,floori(px*2.*unit*(half-17.)/text_width))
 	var origin := anchor+Vector2(0,-8.)*unit
-	var depth := 23. if d.side else 20.
-	var lip := 45. if d.side else depth
+	var lip := 37. if d.side else 20.
 	var box := PackedVector2Array()
-	for p in [Vector2(-half-17,-depth),Vector2(half+17,-depth),Vector2(half-6,lip),Vector2(-half+6,lip)]:
+	for p in [Vector2(-half-17,-20.),Vector2(half+17,-20.),Vector2(half-6,lip),Vector2(-half+6,lip)]:
 		box.append(origin+p*unit)
 	draw_colored_polygon(box,Color(INK,.81))
-	centered(anchor-Vector2(arrow*13.,0)*unit,message,px,ink)
-	if arrow:
-		for k in 2:
-			var p := origin+Vector2(arrow*(half-12.-k*10.),0)*unit
-			var edge := Vector2(arrow*6.,7.)*unit
-			draw_polyline(PackedVector2Array([p-edge,p,p+Vector2(-edge.x,edge.y)]),GOLD,unit*3.,true)
+	centered(anchor,message,px,ink)
 	if not d.side:return
-	var width := (half-14.)*2.*unit
-	var start := anchor+Vector2(-width*.5,18.*unit)
-	draw_line(start,start+Vector2.RIGHT*width,Color(PAPER,.32),unit*6.,true)
-	var per_second := Vector2.RIGHT*width/d.CLOSE
-	draw_line(start+per_second*d.OPEN,start+per_second*d.CLOSE,mint,unit*6.,true)
-	draw_line(start+per_second*d.PERFECT_IN,start+per_second*d.PERFECT_OUT,GOLD,unit*13.,true)
-	var needle := start+per_second*d.held
-	var height := Vector2.UP*unit*11.
-	draw_line(needle-height,needle+height,INK,unit*7.)
-	draw_line(needle-height,needle+height,PAPER,unit*3.5)
+	var width := (half-12.)*2.*unit
+	var start := anchor+Vector2(-width*.5,15.*unit)
+	var segment := Vector2.RIGHT*(width-10.*unit)/3.
+	for i in 3:
+		draw_line(start,start+segment,Color(PAPER,.25),unit*7.,true)
+		var fill := drift_fill(i)
+		if fill>0.: draw_line(start,start+segment*fill,DRIFT_COLORS[i],unit*7.,true)
+		start+=segment+Vector2.RIGHT*5.*unit
 
 func instruments() -> void:
 	var end := Vector2(343,28)
@@ -391,9 +377,6 @@ func instruments() -> void:
 	if race.drift.side: action = "드리프트"
 	elif race.drift.burst>0.: action = "드리프트 가속"
 	if race.countdown <= 0.: label(Vector2(34,y-47),"%d km/h" % roundi(race.speed*3.6),23)
-	if race.drift.bend_age>=1.8 and not race.braking:
-		var key := "→" if race.drift.bend>0 else "←"
-		label(Vector2(164,y-47),key+" + "+host.pad.cap("SHIFT"),16,GOLD)
 	label(Vector2(34,y-16),action,18,GOLD)
 	label(Vector2(210,y-16),"%3d%%" % roundi(race.charge*100),18)
 	draw_rect(Rect2(34,y,224,8),Color(INK,.87))

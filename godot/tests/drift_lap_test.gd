@@ -4,10 +4,10 @@ const Course:=preload("res://course.gd")
 const Catalog:=preload("res://tour/catalog.gd")
 const Replay:=preload("res://tour/replay.gd")
 const DT:=1./60.
-const HOLD:=24
+const HOLD:=60
 
 # Stay clear of the precision routes. The ordinary pilot handles these and
-# all altitude changes. Only the horizontal stick and pedals change in a turn.
+# all altitude changes. Start the drift with a short sideways input.
 func clear_turn(r:Course) -> bool:
 	if not r.touring:return true
 	var marks:Array=r.route.spec.wind
@@ -29,14 +29,16 @@ func fly(game,id:String,tour:bool) -> int:
 	if r.save_enabled or r.route.id!=id or r.touring!=tour:return 0
 	var side:=0
 	var remaining:=0
+	var next_drift:=80.
 	var stamp:=0.
 	var pose:=Transform3D.IDENTITY
 	for tick in 9000:
 		var stick:=r.pilot(tour)
-		if not side and r.drift.bend and clear_turn(r):
-			side=r.drift.bend
+		if not side and r.distance>=next_drift and r.distance<r.route.length-180. and clear_turn(r):
+			side=-1 if stick.x<0 else 1
 			remaining=HOLD
-		if side:stick.x=.42*side
+			next_drift=r.distance+960.
+		if remaining>HOLD-4:stick.x=.42*side
 		var boost:=tour and not side and r.pilot_boost()
 		game.advance(DT,stick.limit_length(),boost,remaining>0)
 		if stamp==0. and r.drift.burst>.2 and roundi(r.elapsed/DT)%3==0:
@@ -46,14 +48,14 @@ func fly(game,id:String,tour:bool) -> int:
 		else:side=0
 		if r.finished or r.recoveries:break
 	var mask:=r.goals.mask(r)
-	if not r.finished or r.index!=r.route.gates.size() or r.recoveries or r.drift.perfects<1 or mask!=(7 if tour else 0):
+	if not r.finished or r.index!=r.route.gates.size() or r.recoveries or r.drift.max_charges<1 or mask!=(7 if tour else 0):
 		printerr("FAIL ",id," tour=",tour," gates=",r.index,"/",r.route.gates.size()," rec=",r.recoveries,
-			" perfect=",r.drift.perfects," mask=",mask," seconds=",r.elapsed)
+			" max=",r.drift.max_charges," mask=",mask," seconds=",r.elapsed)
 		return 0
 	if not ghost_matches(r,game.pace.current,stamp,pose):
 		printerr("FAIL drift exit ghost ",id," tour=",tour)
 		return 0
-	return r.drift.perfects
+	return r.drift.max_charges
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -72,16 +74,16 @@ func run() -> void:
 	var passed:=0
 	var total:=0
 	for id in ids:
-		game.body.equip(game.body.MODELS.keys()[ids.find(id)%3],0)
+		game.body.equip(game.body.MODELS.keys()[ids.find(id)%game.body.MODELS.size()],0)
 		var free_count:=fly(game,id,false)
 		var tour_count:=fly(game,id,true)
-		print(id," perfect free/tour ",free_count,"/",tour_count)
+		print(id," max charge free/tour ",free_count,"/",tour_count)
 		total+=free_count+tour_count
 		if free_count and tour_count:passed+=1
 	var stars:int=game.profile.total()
 	game.free()
-	if passed!=ids.size() or passed<10 or stars!=3*ids.size():
+	if passed!=ids.size() or passed<12 or stars!=3*ids.size():
 		quit(1)
 		return
-	print("PASS ",passed," free + ",passed," tour laps, ",total," perfect drifts, ghost round trips, all gates, 0 recoveries, ",stars," stars")
+	print("PASS ",passed," free + ",passed," tour laps, ",total," max charge drifts, ghost round trips, all gates, 0 recoveries, ",stars," stars")
 	quit()
